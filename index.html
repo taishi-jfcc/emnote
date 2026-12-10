@@ -674,8 +674,10 @@ html .offbar-unused{position:fixed;left:50%;transform:translateX(-50%);bottom:14
 </style>
 
 <style>
-@media(min-width:760px){.side:has(.mcal){display:flex;flex-direction:column}.side:has(.mcal)>*{flex:none}}
-.mcal{position:sticky;bottom:58px;margin-top:auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+.sidel{display:grid;gap:inherit;align-content:start}
+@media(min-width:760px){.side:has(.mcal){display:flex;flex-direction:column;overflow:hidden;padding-bottom:10px}.side:has(.mcal)>.sidel{flex:1 1 auto;min-height:0;overflow:auto;padding-bottom:8px}
+  body:has(.side .mcal) .navdock{left:284px}}
+.mcal{flex:none;margin-top:8px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
 .mch{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin-bottom:4px}
 .mch .nb{border:0;background:none;width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:16px;color:var(--mut)}.mch .nb:hover{background:var(--line)}
 .mcg{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
@@ -1210,13 +1212,15 @@ function renderSide(){
   const act=ss.filter(s=>!s.done),fin=ss.filter(s=>s.done);
   const mt=meets(p.id),todoN=openItems().filter(it=>itemPid(it)===p.id).length;
   const foc=document.activeElement?.id==='sq',dOpen=$('#dfin')?.open,tOpen=$('#dtr')?.open;
-  $('#side').innerHTML=`<div class="row" style="flex-wrap:nowrap"><button class="btn pri" data-act="adds" style="flex:1">＋ サンプル</button><button class="btn" data-act="phome" aria-current="${!st.sid}" title="プロジェクトの概要">概要</button></div>
+  const sl=$('#side .sidel')?.scrollTop||0;
+  $('#side').innerHTML=`<div class="sidel"><div class="row" style="flex-wrap:nowrap"><button class="btn pri" data-act="adds" style="flex:1">＋ サンプル</button><button class="btn" data-act="phome" aria-current="${!st.sid}" title="プロジェクトの概要">概要</button></div>
   <input class="in" id="sq" type="search" placeholder="検索（試料・条件・メモ）" value="${esc(st.q)}">
 
   <div class="lbl">進行中のサンプル ${act.length}</div>
   ${act.map(sideItem).join('')||`<p class="mut" style="padding:0 6px">${q?'該当なし':'まだサンプルがありません。'}</p>`}
   ${fin.length?`<details id="dfin" ${dOpen||q?'open':''}><summary class="lbl" style="cursor:pointer;padding:6px 0">完了したサンプル ${fin.length}</summary>${fin.map(sideItem).join('')}</details>`:''}
-  ${trash(p.id).length?`<details id="dtr" ${tOpen?'open':''}><summary class="lbl" style="cursor:pointer;padding:6px 0">🗑 ゴミ箱 ${trash(p.id).length}</summary>${trash(p.id).map(s=>`<div class="trr"><span><b style="font-weight:500">${esc(s.name)}</b><span class="mut" style="display:block">工程 ${stepsOf(s.id).length}件</span></span><button class="btn sm" data-act="srest" data-id="${esc(s.id)}">元に戻す</button><button class="btn sm ghost dan" data-act="spurge" data-id="${esc(s.id)}">完全に削除</button></div>`).join('')}</details>`:''}${miniCal()}`;
+  ${trash(p.id).length?`<details id="dtr" ${tOpen?'open':''}><summary class="lbl" style="cursor:pointer;padding:6px 0">🗑 ゴミ箱 ${trash(p.id).length}</summary>${trash(p.id).map(s=>`<div class="trr"><span><b style="font-weight:500">${esc(s.name)}</b><span class="mut" style="display:block">工程 ${stepsOf(s.id).length}件</span></span><button class="btn sm" data-act="srest" data-id="${esc(s.id)}">元に戻す</button><button class="btn sm ghost dan" data-act="spurge" data-id="${esc(s.id)}">完全に削除</button></div>`).join('')}</details>`:''}</div>${miniCal()}`;
+  {const l=$('#side .sidel');if(l)l.scrollTop=sl}
   if(foc){const i=$('#sq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 }
 function flowHTML(es,clickable){return es.map((e,i)=>{const m=gm(e.m);return `${i?'<span class="arr">→</span>':''}<${clickable?'button':'span'} class="fs g-${m.g} ${e.plan?'plan':''} ${missing(e).length?'mi':''}" ${clickable?`data-act="goto" data-id="${esc(e.id)}"`:''}>${esc(fullName(e))}<small>${e.plan?esc(whenText(e)):esc(recDates(e).length>1?fmtD(recDates(e)[0])+'〜'+recDates(e).slice(-1)[0].slice(8):fmtD(e.date))}</small></${clickable?'button':'span'}>`}).join('')}
