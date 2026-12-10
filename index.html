@@ -673,6 +673,19 @@ html .offbar-unused{position:fixed;left:50%;transform:translateX(-50%);bottom:14
 .flg i{font:700 11px Inter,system-ui;color:#fff;border-radius:50%;width:20px;height:20px;display:grid;place-items:center;font-style:normal;flex:none}.flg small{margin-left:auto;color:var(--mut)}.flg[data-none] {opacity:.65}
 </style>
 
+<style>
+@media(min-width:760px){.side:has(.mcal){display:flex;flex-direction:column}.side:has(.mcal)>*{flex:none}}
+.mcal{position:sticky;bottom:58px;margin-top:auto;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+.mch{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin-bottom:4px}
+.mch .nb{border:0;background:none;width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:16px;color:var(--mut)}.mch .nb:hover{background:var(--line)}
+.mcg{display:grid;grid-template-columns:repeat(7,1fr);gap:1px}
+.mcw{font-size:10px;color:var(--mut);text-align:center;padding:2px 0}
+.mcd{border:0;background:none;border-radius:6px;padding:2px 0 3px;display:grid;justify-items:center;gap:1px;cursor:pointer;font:500 11.5px Inter,system-ui;color:var(--ink);min-height:30px}
+.mcd:hover{background:color-mix(in srgb,var(--pc) 10%,transparent)}.mcd.out{opacity:.35}.mcd.td span{background:var(--pc);color:#fff;border-radius:50%;width:19px;height:19px;display:grid;place-items:center}
+.mcd i{display:flex;gap:2px;height:5px}.mcd i b{width:5px;height:5px;border-radius:50%}
+.navdock ~ * .mcal{bottom:58px}
+</style>
+
 <script src="firebase.js?v=13.4.0"></script>
 <script>window.EMN_CFG={"apiKey": "AIzaSyCTly7Z0AkCgU9KBG0IYCaIJq-Sit0FsS4", "authDomain": "emnote-9fecf.firebaseapp.com", "projectId": "emnote-9fecf"};</script>
 <script id="emn-pwa">
@@ -1183,6 +1196,13 @@ document.addEventListener('click',ev=>{if(ev.target.closest('[data-pm]'))setTime
 const nextPlan=sid=>stepsOf(sid).find(e=>e.plan);
 function sideItem(s){const es=stepsOf(s.id),mi=es.filter(e=>missing(e).length).length,np=es.find(e=>e.plan);
   const sub=sv(s,T.sfields[0]?.k);return `<div class="sit"><button class="si" data-act="side" data-id="${esc(s.id)}" aria-current="${st.sid===s.id}"><b>${esc(s.name)}</b>${sub?`<span class="mut">${esc(sub)}</span>`:''}<span class="dots">${es.map(e=>`<i class="g-${gm(e.m).g}" style="background:var(--gc);opacity:${e.plan?.3:1}" title="${esc(gm(e.m).n)}"></i>`).join('')}</span><span class="row" style="gap:6px">${np?`<span class="nx">次：${esc(gm(np.m).n)}${np.pdate?' '+esc(fmtD(np.pdate)):''}</span>`:''}${mi?`<span class="badge">未記入 ${mi}</span>`:''}</span></button><button class="sx" data-act="sdel" data-id="${esc(s.id)}" aria-label="${esc(s.name)} を削除" title="削除（ゴミ箱へ）">×</button></div>`}
+function miniCal(){if(innerWidth<760)return '';const t0=today();const cm=st.mcM||t0.slice(0,7);const [y,mo]=cm.split('-').map(Number);
+  const first=new Date(y,mo-1,1),start=new Date(y,mo-1,1-first.getDay());const ds0=start.getFullYear()+'-'+pad(start.getMonth()+1)+'-'+pad(start.getDate());
+  const EV=calEvents(openItems(),'').filter(o=>o.c!=='rec');const by=new Map();
+  for(const o of EV){const pid=o.e?.pid||o.ms?.pid||(o.it?itemPid(o.it):'');const col=S.P.get(pid)?.color||'#888';for(let d=o.s;d<=o.e2;d=addDays(d,1)){if(!by.has(d))by.set(d,[]);by.get(d).push({t:o.t,col})}}
+  let cells='';for(let i=0;i<42;i++){const d=addDays(ds0,i);const l=by.get(d)||[];const out=d.slice(0,7)!==cm;
+    cells+=`<button class="mcd${out?' out':''}${d===t0?' td':''}${l.length?' has':''}" data-act="mcd" data-d="${d}" title="${esc(d.slice(5).replace('-','/')+(l.length?'\n'+l.map(x=>x.t).join('\n'):''))}"><span>${+d.slice(8)}</span><i>${l.slice(0,3).map(x=>`<b style="background:${esc(x.col)}"></b>`).join('')}</i></button>`}
+  return `<div class="mcal" aria-label="全体のカレンダー"><div class="mch"><button class="nb" data-act="mcm" data-n="-1" aria-label="前の月">‹</button><b>${y}年${mo}月</b><button class="nb" data-act="mcm" data-n="1" aria-label="次の月">›</button></div><div class="mcg">${['日','月','火','水','木','金','土'].map(w=>`<span class="mcw">${w}</span>`).join('')}${cells}</div></div>`}
 function renderSide(){
   const p=proj();if(!p)return;const q=st.q.toLowerCase();
   let ss=samples(p.id);
@@ -1196,7 +1216,7 @@ function renderSide(){
   <div class="lbl">進行中のサンプル ${act.length}</div>
   ${act.map(sideItem).join('')||`<p class="mut" style="padding:0 6px">${q?'該当なし':'まだサンプルがありません。'}</p>`}
   ${fin.length?`<details id="dfin" ${dOpen||q?'open':''}><summary class="lbl" style="cursor:pointer;padding:6px 0">完了したサンプル ${fin.length}</summary>${fin.map(sideItem).join('')}</details>`:''}
-  ${trash(p.id).length?`<details id="dtr" ${tOpen?'open':''}><summary class="lbl" style="cursor:pointer;padding:6px 0">🗑 ゴミ箱 ${trash(p.id).length}</summary>${trash(p.id).map(s=>`<div class="trr"><span><b style="font-weight:500">${esc(s.name)}</b><span class="mut" style="display:block">工程 ${stepsOf(s.id).length}件</span></span><button class="btn sm" data-act="srest" data-id="${esc(s.id)}">元に戻す</button><button class="btn sm ghost dan" data-act="spurge" data-id="${esc(s.id)}">完全に削除</button></div>`).join('')}</details>`:''}`;
+  ${trash(p.id).length?`<details id="dtr" ${tOpen?'open':''}><summary class="lbl" style="cursor:pointer;padding:6px 0">🗑 ゴミ箱 ${trash(p.id).length}</summary>${trash(p.id).map(s=>`<div class="trr"><span><b style="font-weight:500">${esc(s.name)}</b><span class="mut" style="display:block">工程 ${stepsOf(s.id).length}件</span></span><button class="btn sm" data-act="srest" data-id="${esc(s.id)}">元に戻す</button><button class="btn sm ghost dan" data-act="spurge" data-id="${esc(s.id)}">完全に削除</button></div>`).join('')}</details>`:''}${miniCal()}`;
   if(foc){const i=$('#sq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 }
 function flowHTML(es,clickable){return es.map((e,i)=>{const m=gm(e.m);return `${i?'<span class="arr">→</span>':''}<${clickable?'button':'span'} class="fs g-${m.g} ${e.plan?'plan':''} ${missing(e).length?'mi':''}" ${clickable?`data-act="goto" data-id="${esc(e.id)}"`:''}>${esc(fullName(e))}<small>${e.plan?esc(whenText(e)):esc(recDates(e).length>1?fmtD(recDates(e)[0])+'〜'+recDates(e).slice(-1)[0].slice(8):fmtD(e.date))}</small></${clickable?'button':'span'}>`}).join('')}
@@ -1374,8 +1394,13 @@ function renderTodo(){
 function donePatch(e){const t0=today();let st0=e.pdate&&e.pdate<=t0?e.pdate:t0;const meet=isMeetE(e);
   const end=!meet&&e.pend&&e.pend>st0?e.pend:st0;const days=[...(e.days||[]).filter(d=>d.date&&d.date>end)];
   for(let d=addDays(st0,1);d<=end;d=addDays(d,1))days.push({date:d,note:''});days.sort((a,b)=>a.date.localeCompare(b.date));
-  return {plan:false,date:st0,time:meet?(e.ptime||nowT()):nowT(),...(meet&&e.petime?{etime:e.petime}:{}),days,wasPlan:{pdate:e.pdate||'',pend:e.pend||'',at:Date.now()}}}
-async function markPlanDone(id){const e=S.E.get(id);if(!e)return;const c={...clone(e),...donePatch(e),updatedAt:Date.now()};
+  const prev={pdate:e.pdate||'',pend:e.pend||'',ptime:e.ptime||'',petime:e.petime||'',date:e.date||'',time:e.time||'',etime:e.etime||'',days:clone(e.days||[])};
+  return {plan:false,date:st0,time:meet?(e.ptime||nowT()):nowT(),...(meet&&e.petime?{etime:e.petime}:{}),days,wasPlan:{pdate:e.pdate||'',pend:e.pend||'',at:Date.now(),prev}}}
+function undonePatch(e){const p=e.wasPlan?.prev||{pdate:e.wasPlan?.pdate||'',pend:e.wasPlan?.pend||''};return {plan:true,pdate:p.pdate||'',pend:p.pend||'',ptime:p.ptime||e.ptime||'',petime:p.petime||e.petime||'',date:p.date||'',time:p.time||'',etime:p.etime||'',days:clone(p.days||[]),wasPlan:null}}
+async function revertPlan(id){const e=st.cur?.id===id?st.cur:S.E.get(id);if(!e||e.plan)return;
+  if(st.cur===e){Object.assign(e,undonePatch(e));renderPage();touch()}else await put('entries',{...clone(e),...undonePatch(e),updatedAt:Date.now()});
+  render();toast('予定に戻しました')}
+async function markPlanDone(id){const e=S.E.get(id);if(!e)return;const c={...clone(e),...donePatch(e),updatedAt:Date.now()};setTimeout(()=>toast('実施済みにしました',{label:'元に戻す',fn:()=>revertPlan(id)}),50);
   try{await put('entries',c);render();toast(`「${gm(c.m).n}」を実施済みにしました`,[{label:'元に戻す',fn:()=>undoPlan(S.E.get(id))},{label:'条件を記入',fn:()=>goEntry(id)}])}catch(err){toast('保存できませんでした')}}
 async function undoPlan(x){if(!x)return;const c=clone(x);c.plan=true;c.pdate=x.wasPlan?.pdate||x.pdate||'';c.date='';c.time='';delete c.wasPlan;c.updatedAt=Date.now();
   try{await put('entries',c);if(st.cur?.id===c.id)st.cur=clone(c);render();toast(`「${gm(c.m).n}」を予定に戻しました`)}catch(err){toast('保存できませんでした')}}
@@ -1637,6 +1662,7 @@ function stepHTML(x){
   const extra=Object.keys(e.f||{}).filter(k=>!known.has(k)&&String(e.f[k]).trim());
   return `<article class="step g-${m.g} ${e.plan?'plan':''}" id="s-${esc(e.id)}"><div class="eh"><span class="tag">${esc(m.n)}</span>${e.plan?`<span class="badge" style="background:var(--card);color:var(--mut)">予定</span><label class="mut" for="c-pdate">予定日</label><input class="in" type="date" id="c-pdate" data-c="pdate" value="${esc(e.pdate||'')}">${m.g==='meet'?`<input class="in" type="time" data-c="ptime" value="${esc(e.ptime||'')}" aria-label="開始時刻"><span class="mut">〜</span><input class="in" type="time" data-c="petime" value="${esc(e.petime||'')}" aria-label="終了時刻">`:`<span class="mut">〜</span><input class="in" type="date" data-c="pend" value="${esc(e.pend||'')}" aria-label="終了予定日（複数日のとき）" title="複数日続くときの終了予定日">`}`:`<input class="in" type="date" data-c="date" value="${esc(e.date)}" aria-label="日付">${m.g==='meet'?`<input class="in" type="time" data-c="time" value="${esc(e.time)}" aria-label="開始時刻"><span class="mut">〜</span><input class="in" type="time" data-c="etime" value="${esc(e.etime||'')}" aria-label="終了時刻">`:''}`}<span class="st" id="st">${e._new?'未保存':'保存済み'}</span><span class="ubx"><button class="btn sm ghost" data-act="undo" ${US.length?'':'disabled'} title="元に戻す（${isMac?'⌘':'Ctrl+'}Z）" aria-label="元に戻す">↶</button><button class="btn sm ghost" data-act="redo" ${RS.length?'':'disabled'} title="やり直す" aria-label="やり直す">↷</button></span><button class="btn sm" data-act="close">閉じる</button></div>
   <div class="eb">
+   ${!e.plan&&e.wasPlan?`<div class="row"><span class="mut">予定から実施済みにした記録です。</span><button class="btn sm" data-act="revplan">↩ 予定に戻す</button></div>`:''}
    ${e.plan?`<div class="row"><button class="btn sm pri" data-act="doneplan">${m.g!=='meet'&&e.pend&&e.pend>(e.pdate||'')?'実施した（予定の日程で記録）':'実施した'}</button>${m.g!=='meet'&&!window.EMN_PWA?`<button class="btn sm" data-act="rsvopen" title="${esc(rsvOf(e)||'設定 → 装置ごとの設定で予約表を登録できます')}">📋 ${canOpenFile()?'予約表を開く':'予約表のパスをコピー'}</button>`:''}${window.EMN_PWA?'':`<button class="btn sm" data-act="icsone" ${e.pdate?'':'disabled title="予定日を入れると使えます"'}>📅 Outlookに追加</button>`}<span class="mut">予定の間は未記入チェックをしません。${window.EMN_PWA?'':`Outlookでは「${esc(eqName(e))}」という名前で入ります。`}</span></div>`:'<div class="miss" id="miss"></div>'}
    ${pv?`<div class="row"><button class="btn sm" data-act="copyprev">前回の条件をコピー</button><span class="mut">${esc(pv.date)} ${esc(S.Sm.get(pv.sid)?.name||'')} ${esc(pv.title||'')}</span></div>`:''}
    <div class="fd"><label for="c-title">${m.g==='meet'?'件名':'目的・内容'}</label><input class="in" id="c-title" data-c="title" value="${esc(e.title)}" placeholder="${m.g==='meet'?'例：週次ミーティング':'例：析出物のサイズ分布を確認'}"></div>
@@ -1718,16 +1744,12 @@ function icsAll(pf){const t0=today();const list=[...liveE()].filter(e=>live(e)&&
 function addOutlook(e){if(!e.pdate){toast('予定日を入れてください');return}if(OL.on&&olAvail()){olSync(true);return}icsSave([e],`${eqName(e).replace(/[\\/:*?"<>|]/g,'_')}_${e.pdate}.ics`)}
 /* ---------- Outlook（classic）と自動同期（デスクトップアプリ・Windowsのみ） ---------- */
 const OL_PS="param([string]$inFile,[string]$outFile)\n$ErrorActionPreference='Stop'\n$r=@{created=0;updated=0;deleted=0;error=''}\nfunction Apply($it,$x){\n  $ch=$false\n  $s=[datetime]::ParseExact($x.start,'yyyy-MM-dd HH:mm',[Globalization.CultureInfo]::InvariantCulture)\n  $e=[datetime]::ParseExact($x.end,'yyyy-MM-dd HH:mm',[Globalization.CultureInfo]::InvariantCulture)\n  if($it.Subject -ne $x.subj){$it.Subject=$x.subj;$ch=$true}\n  if([bool]$it.AllDayEvent -ne [bool]$x.allday){$it.AllDayEvent=[bool]$x.allday;$ch=$true}\n  if($it.Start -ne $s){$it.Start=$s;$ch=$true}\n  if($it.End -ne $e){$it.End=$e;$ch=$true}\n  if($it.BusyStatus -ne 0){$it.BusyStatus=0;$ch=$true}\n  $b=[string]$x.body\n  if(([string]$it.Body).TrimEnd() -ne $b.TrimEnd()){$it.Body=$b;$ch=$true}\n  if($it.ReminderSet){$it.ReminderSet=$false;$ch=$true}\n  return $ch\n}\ntry{\n  $d=Get-Content -LiteralPath $inFile -Raw -Encoding UTF8 | ConvertFrom-Json\n  try{$ol=[Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application')}catch{$ol=New-Object -ComObject Outlook.Application}\n  $cal=$ol.GetNamespace('MAPI').GetDefaultFolder(9)\n  $want=New-Object System.Collections.Hashtable ([StringComparer]::Ordinal);foreach($x in @($d.items)){$want[[string]$x.id]=$x}\n  $keep=New-Object System.Collections.Hashtable ([StringComparer]::Ordinal);foreach($k in @($d.keep)){$keep[[string]$k]=1}\n  $found=New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)\n  $items=$cal.Items;$items.IncludeRecurrences=$false\n  $from=(Get-Date).AddDays(-400).ToString('g')\n  $list=@($items.Restrict(\"[Start] >= '$from'\"))\n  foreach($it in $list){\n    $p=$null;try{$p=$it.UserProperties.Find('EmnoteId')}catch{}\n    if($p -eq $null){continue}\n    $id=[string]$p.Value\n    if($found.ContainsKey($id)){$it.Delete();$r.deleted+=1;continue}\n    if($want.ContainsKey($id)){$found[$id]=1;if(Apply $it $want[$id]){$it.Save();$r.updated+=1}}\n    elseif(-not $keep.ContainsKey($id)){$it.Delete();$r.deleted+=1}\n  }\n  foreach($id in @($want.Keys)){\n    if(-not $found.ContainsKey($id) -and -not $want[$id].nocreate){\n      $it=$cal.Items.Add(1)\n      $pp=$it.UserProperties.Add('EmnoteId',1,$true);$pp.Value=$id\n      [void](Apply $it $want[$id]);$it.Save();$r.created+=1\n    }\n  }\n}catch{$r.error=$_.Exception.Message}\n($r | ConvertTo-Json -Compress) | Out-File -LiteralPath $outFile -Encoding UTF8\n";
-const OL={on:false,timer:null,busy:false,again:false,last:null};
-try{OL.on=localStorage.getItem('emnote-olsync')==='1';OL.last=JSON.parse(localStorage.getItem('emnote-olsync-last')||'null')}catch(e){}
+const OL={on:false,timer:null,busy:false,again:false,last:null,sig:''};
+try{OL.on=localStorage.getItem('emnote-olsync')==='1';OL.sig=localStorage.getItem('emnote-olsync-sig')||'';OL.last=JSON.parse(localStorage.getItem('emnote-olsync-last')||'null')}catch(e){}
 const olAvail=()=>!!(DK.inApp&&DK.fa==='granted'&&DK.api?.childProcess&&DK.api?.fs&&DK.os==='win32');
 function olDesc(e){const m=gm(e.m),s=S.Sm.get(e.sid),p=S.P.get(e.pid);return [p?.name?'プロジェクト：'+p.name:'',s?.name?'サンプル：'+s.name:'',m.n+(e.title?'：'+e.title:''),rsvOf(e)?'予約表：'+rsvOf(e):'','（EM実験ノートから自動で入れた予定です。アプリ側で変更・削除すると、こちらにも反映されます）'].filter(Boolean).join('\r\n')}
 function olData(){const items=[],keep=[];const addDay=(x,n)=>{const t=new Date(x+'T00:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
   for(const e of liveE()){if(!live(e))continue;const sdone=!!S.Sm.get(e.sid)?.done;
-    if(!e.plan&&e.wasPlan&&e.date){const ds=recDates(e);const meet=isMeetE(e);const timed=meet&&e.time;let start,fin;
-      if(timed){const [h,mi]=e.time.split(':').map(Number);const et=e.etime&&e.etime>e.time?e.etime:pad(Math.min(h+1,23))+':'+pad(mi);start=`${ds[0]} ${pad(h)}:${pad(mi)}`;fin=`${ds[0]} ${et}`}
-      else{start=`${ds[0]} 00:00`;fin=`${addDay(ds[ds.length-1],1)} 00:00`}
-      items.push({id:e.id,subj:eqName(e),allday:!timed,start,end:fin,body:olDesc(e),nocreate:true});continue}
     if(!e.plan||!e.pdate||sdone){keep.push(e.id);continue}
     const end=e.pend&&e.pend>e.pdate?e.pend:e.pdate;const timed=isMeetE(e)&&e.ptime;
     let start,fin;if(timed){const [h,mi]=e.ptime.split(':').map(Number);const et=e.petime&&e.petime>e.ptime?e.petime:pad(Math.min(h+1,23))+':'+pad(mi);start=`${e.pdate} ${pad(h)}:${pad(mi)}`;fin=`${end} ${et}`}
@@ -1739,16 +1761,17 @@ async function olSync(manual){if(!olAvail()){if(manual)toast('この機能はWin
   if(OL.busy){OL.again=true;return}OL.busy=true;if(manual)toast('Outlookと同期しています…');
   try{const fs=DK.api.fs,dir=(await DK.api.os.tmpdir())+'\\emnote-outlook';await fs.mkdir(dir,{recursive:true});
     const ps=dir+'\\olsync.ps1',inF=dir+'\\in.json',outF=dir+'\\out.json';
-    await fs.writeFile(ps,OL_PS,'utf8');await fs.writeFile(inF,JSON.stringify(olData()),'utf8');try{await fs.rm(outF,{force:true})}catch(e){}
+    const data=olData(),sig=JSON.stringify(data.items);if(!manual&&sig===OL.sig){return}
+    await fs.writeFile(ps,OL_PS,'utf8');await fs.writeFile(inF,JSON.stringify(data),'utf8');try{await fs.rm(outF,{force:true})}catch(e){}
     const r=await DK.api.childProcess.exec(`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${ps}" "${inF}" "${outF}"`,{timeout:180000});
     let res=null;try{res=JSON.parse((await fs.readFile(outF,'utf8')).replace(/^\uFEFF/,''))}catch(e){res={error:(r.stderr||r.stdout||'結果を読み込めませんでした').slice(0,200)}}
-    res.at=Date.now();OL.last=res;try{localStorage.setItem('emnote-olsync-last',JSON.stringify(res))}catch(e){}
+    res.at=Date.now();OL.last=res;if(!res.error){OL.sig=sig;try{localStorage.setItem('emnote-olsync-sig',sig)}catch(e){}}try{localStorage.setItem('emnote-olsync-last',JSON.stringify(res))}catch(e){}
     if(res.error)toast('Outlookと同期できませんでした：'+String(res.error).slice(0,120));
     else if(manual||res.created||res.updated||res.deleted)toast(`Outlookに反映しました（追加 ${res.created}・変更 ${res.updated}・削除 ${res.deleted}）`)}
   catch(err){toast('Outlookと同期できませんでした：'+String(err?.message||err).slice(0,120))}
   finally{OL.busy=false;if(st.view==='tpl')renderTpl();if(OL.again){OL.again=false;olSchedule()}}}
 function olSec(){if(!DK.inApp||window.EMN_PWA)return '';const l=OL.last;
-  return `<h3 class="h2">Outlook（classic）と自動同期</h3><p class="mut" style="margin:0 0 8px">予定の工程と打ち合わせを、PCのOutlook（classic）の予定表に<b>空き時間</b>として自動で入れます。アプリで予定日を変えたり、削除したりすると、Outlook側も変わります。実施済みにした予定は、Outlookにそのまま残ります。スマホで変えた分も、このアプリを開いているPCで反映されます。</p>
+  return `<h3 class="h2">Outlook（classic）と自動同期</h3><p class="mut" style="margin:0 0 8px">予定の工程と打ち合わせを、PCのOutlook（classic）の予定表に<b>空き時間</b>として自動で入れます。予定を追加・変更・削除したときだけ、Outlook側も変わります（それ以外の編集では動きません）。実施済みにした予定は、Outlookにそのまま残ります。スマホで変えた分も、このアプリを開いているPCで反映されます。</p>
    ${olAvail()?`<label class="row" style="gap:8px;margin:4px 0 8px"><input type="checkbox" id="olon" ${OL.on?'checked':''} style="width:20px;height:20px">Outlook（classic）と自動で同期する</label>
    <div class="row" style="gap:8px"><button class="btn" data-act="olsync">今すぐ同期</button><span class="mut" style="font-size:12.5px">${l?`最後の同期：${esc(fmtDT(l.at))}${l.error?` ／ エラー：${esc(String(l.error).slice(0,80))}`:` ／ 追加 ${l.created}・変更 ${l.updated}・削除 ${l.deleted}`}`:'まだ同期していません'}</span></div>
    <p class="mut" style="font-size:12.5px;margin:6px 0 0">アプリが入れた予定だけを扱い、もともとOutlookにある予定には触りません。新しいOutlookでは使えません（classicのみ）。</p>`
@@ -2203,6 +2226,8 @@ async function onClick(ev){
   if(a==='tab'){st.back=null;const id=t.dataset.id;if(st.view==='note'&&st.pid===id){projDialog(S.P.get(id));return}if(st.cur)await closeStep();st.view='note';st.pid=id;st.sid=null;st.q='';st.mobSide=true;remember();$('#app').innerHTML='';render()}
   else if(a==='addp')projDialog(null);
   else if(a==='navback')navGo(-1);
+  else if(a==='mcm'){const t0=today();const cm=st.mcM||t0.slice(0,7);const [y,mo]=cm.split('-').map(Number);const d=new Date(y,mo-1+(+t.dataset.n),1);st.mcM=d.getFullYear()+'-'+pad(d.getMonth()+1);renderSide()}
+  else if(a==='mcd'){const d=t.dataset.d;if(st.cur)await closeStep();st.back=null;st.view='todo';st.tmode='cal';st.tpf='';st.calM=d.slice(0,7);st.calD=d;remember();render();topScroll()}
   else if(a==='ptab'){openPT(document.getElementById(t.dataset.for))}
   else if(a==='undj'){document.querySelector('.calund')?.scrollIntoView({block:'start',behavior:'smooth'})}
   else if(a==='pmenu')projMenu(t);
@@ -2312,7 +2337,8 @@ async function onClick(ev){
     const inp=document.getElementById('f-'+k);if(inp)inp.value=nv;t.parentElement.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(isOn(nv,c.dataset.v,fd?.multi))));updMiss();touch()}
   else if(a==='jump'){const el=document.getElementById('f-'+t.dataset.k)||document.getElementById('c-'+t.dataset.k);el?.focus();el?.scrollIntoView({block:'center'})}
   else if(a==='copyprev'&&e){const pv=prevOf(e);if(pv){e.f={...e.f,...pv.f};if(!e.inst&&pv.inst)e.inst=pv.inst;if(pv.stg?.length&&!(e.stg||[]).length)e.stg=clone(pv.stg);if(pv.cf&&!e.cf)e.cf=clone(pv.cf);if(pv.csf&&!e.csf)e.csf=clone(pv.csf);if(pv.cmf&&!e.cmf)e.cmf=clone(pv.cmf);if(mkOf(pv).length){e.mk=[...new Set([...mkOf(e),...mkOf(pv)])];e.mp={...clone(pv.mp||{}),...(e.mp||{})};e.mf={...clone(pv.mf||{}),...(e.mf||{})};for(const k of mkOf(pv))e.mf[k]={...(e.mf[k]||{}),...clone(pv.mf?.[k]||{})}}renderPage();touch();toast(pv.date+' の条件をコピーしました。変わった所だけ直してください。')}}
-  else if(a==='doneplan'&&e){Object.assign(e,donePatch(e));renderPage();touch()}
+  else if(a==='doneplan'&&e){Object.assign(e,donePatch(e));renderPage();touch();const id=e.id;toast('実施済みにしました',{label:'元に戻す',fn:()=>revertPlan(id)})}
+  else if(a==='revplan'){revertPlan(t.dataset.id||e?.id)}
   else if(a==='dup'&&e){await flush();const x=makeEntry(e.m,e.sid,false,e);x._new=true;openStep(x)}
   else if(a==='move'&&e){const ss=[...S.Sm.values()].filter(s=>s.id!==e.sid).sort((a,b)=>(S.P.get(a.pid)?.name||'').localeCompare(S.P.get(b.pid)?.name||''));
     const d=dialog(`<b>別のサンプルへ移動</b><select class="in" id="mv">${ss.map(s=>`<option value="${esc(s.id)}">${esc(S.P.get(s.pid)?.name||'')} ／ ${esc(s.name)}</option>`).join('')}</select><div class="row"><button class="btn pri" id="mok">移動</button><button class="btn ghost" data-x>やめる</button></div>`);
@@ -2374,7 +2400,7 @@ async function onClick(ev){
 let sampT=null,subT=null;
 /* ---------- 元に戻す／やり直す ---------- */
 const US=[],RS=[];
-const NOUNDO=new Set(['olsync','rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
+const NOUNDO=new Set(['mcm','mcd','olsync','rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
 const cmpCur=()=>st.cur?JSON.stringify({...st.cur,updatedAt:0}):null;
 const snapAll=()=>({cid:st.cur?.id||null,c:cmpCur(),T:JSON.stringify(T)});
 function pushU(x){US.push(x);if(US.length>60)US.shift();RS.length=0;updUB()}
