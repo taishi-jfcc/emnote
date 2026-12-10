@@ -688,6 +688,24 @@ html .offbar-unused{position:fixed;left:50%;transform:translateX(-50%);bottom:14
 .navdock ~ * .mcal{bottom:58px}
 </style>
 
+<style>
+.secnav{position:sticky;top:0;z-index:5;display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:-4px -4px 2px;padding:6px 4px;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.secnav button{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:3px 11px;font:500 12.5px Inter,system-ui;color:var(--ink);cursor:pointer}
+.secnav button:hover{border-color:var(--pc);color:var(--pc)}.secnav button[data-act=secall]{border:0;background:none;color:var(--mut);padding:3px 6px}
+.sec{border:1px solid var(--line);border-radius:12px;background:var(--paper);scroll-margin-top:52px}
+.sech{display:flex;gap:8px;align-items:center;width:100%;border:0;background:none;padding:9px 12px;cursor:pointer;text-align:left;font:600 14px Inter,'Noto Sans JP',system-ui;color:var(--ink)}
+.sech .chev{transition:transform .15s;color:var(--mut);font-size:12px}.sec.cl .chev{transform:rotate(-90deg)}
+.sech .sums{margin-left:auto;font:500 12px Inter,system-ui;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.secb{padding:2px 12px 12px;display:grid;gap:12px}.sec.cl .secb{display:none}
+.vwt-w{overflow-x:auto}.vwt{border-collapse:collapse;width:100%;font-size:13px}
+.vwt th{font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap;color:var(--mut)}.vwt th small{font-weight:400}
+.vwt td{padding:3px 4px;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}.vwt .in{padding:6px 8px;font-size:13.5px;min-width:90px}
+.vwt td:first-child .in{min-width:80px;font-weight:600}.vwa{white-space:nowrap}
+.vx{border:0;background:none;color:var(--mut);cursor:pointer;margin-left:2px;font-size:12px}.vx:hover{color:#dc2626}
+.sec[data-sec=ph] .secb>.fd>label:first-child,.sec[data-sec=td] .secb>.fd>label:first-child{display:none}
+.vwsel{max-width:280px;padding:5px 8px;font-size:13px}
+</style>
+
 <script src="firebase.js?v=13.4.0"></script>
 <script>window.EMN_CFG={"apiKey": "AIzaSyCTly7Z0AkCgU9KBG0IYCaIJq-Sit0FsS4", "authDomain": "emnote-9fecf.firebaseapp.com", "projectId": "emnote-9fecf"};</script>
 <script id="emn-pwa">
@@ -1541,6 +1559,18 @@ function figSVG(f,o={}){
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-fw/2} ${-fh/2} ${fw} ${H}" class="figsvg" data-ar="${H/fw}"${o.w?` width="${o.w}" height="${Math.round(o.w*H/fw)}"`:''} role="img" aria-label="${esc(f.name||'加工図')}"><defs>${defs}</defs>${body}</svg>`;
 }
 function figTable(f,stg){return f.items.filter(it=>it.t!=='text').map(it=>[it,figItemDesc(it,stg)]).sort((a,b)=>(stepOf(a[0])??999)-(stepOf(b[0])??999)).map(([it,d])=>[d.sg||'（未対応）',d.kind,d.sz,d.dir,d.l])}
+/* ---------- 視野ごとの条件（同じ記録で複数視野） ---------- */
+function vwFields(e){return flatF(fieldsOf(e)).filter(f=>f.k&&f.l)}
+function vwColDef(e,k){if(k.startsWith('x:'))return {k,l:k.slice(2),u:''};const f=vwFields(e).find(x=>x.k===k);return f||{k,l:k,u:''}}
+function viewsHTML(e,m){if(!['obs','meas'].includes(m.g)||e.plan)return '';const V=e.vw||{cols:[],rows:[]};
+  const cols=V.cols.map(k=>vwColDef(e,k));const left=vwFields(e).filter(f=>!V.cols.includes(f.k));
+  const base=k=>k.startsWith('x:')?'':String(e.f?.[k]??'');
+  return `<div class="vws"><p class="mut" style="margin:0 0 6px;font-size:12.5px">同じ記録で複数の視野を撮ったとき、視野ごとに違う条件だけを書きます。空欄は上の条件と同じという意味です。</p>
+   ${V.rows.length?`<div class="vwt-w"><table class="vwt"><thead><tr><th>視野</th>${cols.map(c=>`<th>${esc(c.l)}${c.u?`<small> ${esc(c.u)}</small>`:''}<button class="vx" data-act="vwcolx" data-k="${esc(c.k)}" title="この列を外す" aria-label="${esc(c.l)}の列を外す">×</button></th>`).join('')}<th>メモ・ファイル名</th><th></th></tr></thead><tbody>
+    ${V.rows.map((r,i)=>`<tr><td><input class="in" data-vw="n" data-i="${i}" value="${esc(r.n||'')}" aria-label="視野の名前"></td>${cols.map(c=>`<td><input class="in" data-vw="v" data-k="${esc(c.k)}" data-i="${i}" value="${esc(r.v?.[c.k]||'')}" placeholder="${esc(base(c.k)?'同じ（'+base(c.k)+'）':'')}" aria-label="${esc((r.n||'')+' '+c.l)}"></td>`).join('')}<td><input class="in" data-vw="memo" data-i="${i}" value="${esc(r.memo||'')}" aria-label="メモ"></td><td class="vwa"><button class="btn sm ghost" data-act="vwdup" data-i="${i}" title="この視野を複製">複製</button><button class="btn sm ghost dan" data-act="vwdel" data-i="${i}" aria-label="削除">×</button></td></tr>`).join('')}
+   </tbody></table></div>`:''}
+   <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" data-act="vwadd">＋ 視野を追加</button>
+    <select class="in vwsel" data-vwcol aria-label="視野ごとに変わる条件を追加"><option value="">＋ 視野ごとに変わる条件を追加…</option>${left.map(f=>`<option value="${esc(f.k)}">${esc(f.l)}</option>`).join('')}<option value="__x">自由な項目（名前を入力）</option></select></div></div>`}
 function figsHTML(e,m){if(m.k!=='fib'&&!(e.figs||[]).length)return '';const F=e.figs||[];
   return `<div class="figs"><div class="row" style="justify-content:space-between"><span class="sub" style="margin:0">加工図（デポ・加工枠）</span><span class="row" style="gap:6px"><button class="btn sm" data-act="figadd" data-k="bulk">＋ バルク加工</button><button class="btn sm" data-act="figadd" data-k="lam">＋ TEM薄片（リフトアウト）</button><button class="btn sm" data-act="figadd" data-k="thin">＋ TEM薄片（薄化）</button><button class="btn sm ghost" data-act="figadd" data-k="">＋ 白紙</button></span></div>
    ${F.length?`<div class="figl">${F.map((f,i)=>`<button class="figc" data-act="figedit" data-i="${i}" title="クリックして編集">${figSVG(f,{stg:e.stg,uid:'t'+i})}<span>${F.length>1?(i+1)+'. ':''}${esc(f.name||'加工図')}</span><span class="figst">${[...new Set(f.items.map(stepOf).filter(v=>v!=null))].sort((a,b)=>a-b).map(i=>`<i style="background:${stc(i)}">${i+1}</i>`).join('')}${f.items.some(x=>x.t!=='text'&&x.t!=='area'&&stepOf(x)==null)?'<small>未対応あり</small>':''}</span></button>`).join('')}</div>`:'<p class="mut" style="margin:6px 0 0;font-size:13px">ひな形を選ぶと、デポと加工枠が配置された図ができ、加工フローにもステップ（保護デポ・トレンチ加工など）が入ります。図の番号と色は加工フローのステップ番号に対応します。</p>'}</div>`}
@@ -1659,6 +1689,16 @@ function fieldHTML(k,l,opts,u,req,val,mk,isC,o={}){
   return `<div class="fd ${pt?'ptfd':''}" id="fd-${esc(k)}">${labRow(k,l,req,o,k,null)}${pt?ptRow(inp,'f-'+k,val):u?`<div class="uw">${inp}<span>${esc(u)}</span></div>`:inp}${ch?`<div class="chips">${ch}</div>`:''}</div>`;
 }
 const prevOf=e=>{const c=[...liveE()].filter(x=>x.m===e.m&&x.id!==e.id&&!x.plan&&(x.f&&Object.values(x.f).some(Boolean)||x.stg?.length)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));return (e.inst&&c.find(x=>x.inst===e.inst))||c.find(x=>x.pid===e.pid)||c[0]};
+/* ---------- 記録の中を区切って畳めるように ---------- */
+const SEC_L={cond:'条件',vw:'視野',flow:'フロー',memo:'メモ',ph:'写真',td:'TODO'};
+let SECCL=(()=>{try{return new Set(JSON.parse(localStorage.getItem('emnote-secs')||'[]'))}catch(e){return new Set()}})();
+const secO=(e,k,title,sum)=>`<section class="sec ${SECCL.has(k)?'cl':''}" data-sec="${k}" id="sec-${k}"><button type="button" class="sech" data-act="secx" data-k="${k}" aria-expanded="${!SECCL.has(k)}"><span class="chev">▾</span><b>${esc(title)}</b>${sum?`<span class="sums">${esc(sum)}</span>`:''}</button><div class="secb">`;
+const secC=()=>`</div></section>`;
+const secW=(e,k,title,sum,html)=>html&&html.trim()?secO(e,k,title,sum)+html+secC():'';
+function condSum(e,FS){const fl=flatF(FS);const n=fl.filter(f=>String(e.f?.[f.k]??'').trim()).length;const mi=missing(e).length;return `${n}/${fl.length}項目${mi?`・未記入 ${mi}`:''}${(e.mk||[]).length?`・測定 ${(e.mk||[]).length}`:''}`}
+function secNav(e,m){const ks=['cond'];if(viewsHTML(e,m))ks.push('vw');if(stagesHTML(e,m).trim()||figsHTML(e,m).trim())ks.push('flow');ks.push('memo','ph','td');
+  return `<nav class="secnav" aria-label="記録の中の移動">${ks.map(k=>`<button type="button" data-act="secgo" data-k="${k}">${SEC_L[k]}</button>`).join('')}<span style="flex:1"></span><button type="button" data-act="secall" data-k="open" title="すべて開く">すべて開く</button><button type="button" data-act="secall" data-k="close" title="すべて畳む">すべて畳む</button></nav>`}
+function secSet(k,open){if(open)SECCL.delete(k);else SECCL.add(k);try{localStorage.setItem('emnote-secs',JSON.stringify([...SECCL]))}catch(e){}document.querySelectorAll(`.step .sec[data-sec="${k}"]`).forEach(x=>{x.classList.toggle('cl',!open);x.querySelector('.sech')?.setAttribute('aria-expanded',String(open))})}
 function stepHTML(x){
   const open=st.cur?.id===x.id,e=open?st.cur:x,m=gm(e.m),mi=missing(e),td=(e.todo||[]).filter(t=>!t.done).length;
   if(!open)return `<article class="step g-${m.g} ${e.plan?'plan':''}" id="s-${esc(e.id)}"><button class="sh" data-act="edit" data-id="${esc(e.id)}"><span class="tag">${esc(fullName(e))}</span><b style="font-weight:500">${esc(e.title||(e.plan?'（予定）':'（無題）'))}</b><span class="mut">${esc(whenText(e))}</span><span class="k">${esc(summary(e))}${mi.length?` <span class="badge">未記入 ${mi.length}</span>`:''}${td?` · TODO ${td}`:''}${e.photos?.length?` · 写真 ${e.photos.length}`:''}</span></button>${e.path?`<div class="spath"><span class="pth" title="${esc(e.path)}">📁 ${esc(e.path)}</span><button class="btn sm ghost" data-act="openpathid" data-id="${esc(e.id)}">開く</button><button class="btn sm ghost" data-act="copypathid" data-id="${esc(e.id)}">コピー</button></div>`:''}</article>`;
@@ -1666,23 +1706,25 @@ function stepHTML(x){
   const extra=Object.keys(e.f||{}).filter(k=>!known.has(k)&&String(e.f[k]).trim());
   return `<article class="step g-${m.g} ${e.plan?'plan':''}" id="s-${esc(e.id)}"><div class="eh"><span class="tag">${esc(m.n)}</span>${e.plan?`<span class="badge" style="background:var(--card);color:var(--mut)">予定</span><label class="mut" for="c-pdate">予定日</label><input class="in" type="date" id="c-pdate" data-c="pdate" value="${esc(e.pdate||'')}">${m.g==='meet'?`<input class="in" type="time" data-c="ptime" value="${esc(e.ptime||'')}" aria-label="開始時刻"><span class="mut">〜</span><input class="in" type="time" data-c="petime" value="${esc(e.petime||'')}" aria-label="終了時刻">`:`<span class="mut">〜</span><input class="in" type="date" data-c="pend" value="${esc(e.pend||'')}" aria-label="終了予定日（複数日のとき）" title="複数日続くときの終了予定日">`}`:`<input class="in" type="date" data-c="date" value="${esc(e.date)}" aria-label="日付">${m.g==='meet'?`<input class="in" type="time" data-c="time" value="${esc(e.time)}" aria-label="開始時刻"><span class="mut">〜</span><input class="in" type="time" data-c="etime" value="${esc(e.etime||'')}" aria-label="終了時刻">`:''}`}<span class="st" id="st">${e._new?'未保存':'保存済み'}</span><span class="ubx"><button class="btn sm ghost" data-act="undo" ${US.length?'':'disabled'} title="元に戻す（${isMac?'⌘':'Ctrl+'}Z）" aria-label="元に戻す">↶</button><button class="btn sm ghost" data-act="redo" ${RS.length?'':'disabled'} title="やり直す" aria-label="やり直す">↷</button></span><button class="btn sm" data-act="close">閉じる</button></div>
   <div class="eb">
+   ${secNav(e,m)}
    ${!e.plan&&e.wasPlan?`<div class="row"><span class="mut">予定から実施済みにした記録です。</span><button class="btn sm" data-act="revplan">↩ 予定に戻す</button></div>`:''}
    ${e.plan?`<div class="row"><button class="btn sm pri" data-act="doneplan">${m.g!=='meet'&&e.pend&&e.pend>(e.pdate||'')?'実施した（予定の日程で記録）':'実施した'}</button>${m.g!=='meet'&&!window.EMN_PWA?`<button class="btn sm" data-act="rsvopen" title="${esc(rsvOf(e)||'設定 → 装置ごとの設定で予約表を登録できます')}">📋 ${canOpenFile()?'予約表を開く':'予約表のパスをコピー'}</button>`:''}${window.EMN_PWA?'':`<button class="btn sm" data-act="icsone" ${e.pdate?'':'disabled title="予定日を入れると使えます"'}>📅 Outlookに追加</button>`}<span class="mut">予定の間は未記入チェックをしません。${window.EMN_PWA?'':`Outlookでは「${esc(eqName(e))}」という名前で入ります。`}</span></div>`:'<div class="miss" id="miss"></div>'}
    ${pv?`<div class="row"><button class="btn sm" data-act="copyprev">前回の条件をコピー</button><span class="mut">${esc(pv.date)} ${esc(S.Sm.get(pv.sid)?.name||'')} ${esc(pv.title||'')}</span></div>`:''}
    <div class="fd"><label for="c-title">${m.g==='meet'?'件名':'目的・内容'}</label><input class="in" id="c-title" data-c="title" value="${esc(e.title)}" placeholder="${m.g==='meet'?'例：週次ミーティング':'例：析出物のサイズ分布を確認'}"></div>
    ${!e.plan&&m.g!=='meet'?`<div class="fd"><label>実施日 <span class="mut" style="font-weight:400">— 同じ条件で何日か続けたときは日を追加</span></label><div class="days"><div class="dyr"><span class="dyn">1日目</span><span>${esc(e.date||'')} ${esc(e.time||'')}</span><span class="mut" style="grid-column:span 2">（上の日付）</span></div>${(e.days||[]).map((d,i)=>`<div class="dyr"><span class="dyn">${i+2}日目</span><input class="in" type="date" data-dy="date" data-i="${i}" value="${esc(d.date)}" aria-label="${i+2}日目の日付"><input class="in" data-dy="note" data-i="${i}" value="${esc(d.note||'')}" placeholder="この日のメモ・変えた条件"><button class="btn sm ghost" data-act="dydel" data-i="${i}" aria-label="${i+2}日目を削除">×</button></div>`).join('')}<button class="btn sm" data-act="dyadd" style="justify-self:start">＋ 次の日も続ける（同じ条件）</button></div></div>`:''}
    ${(m.inst||[]).length?`<div class="fd"><label>装置</label><div class="chips">${m.inst.map(i=>`<button class="chip ich" data-act="pickinst" data-id="${esc(i.id)}" aria-pressed="${e.inst===i.id}">${esc(i.n)}</button>`).join('')}<button class="chip" data-act="pickinst" data-id="" aria-pressed="${!ins}">指定なし</button></div></div>`:''}
-   ${fieldsArea(e,m,FS,extra)}
-   ${measHTML(e,m)}
-   ${stagesHTML(e,m)}
-   ${figsHTML(e,m)}
+   ${secW(e,'cond',m.g==='meet'?'内容':'条件・測定',condSum(e,FS),fieldsArea(e,m,FS,extra)+measHTML(e,m))}
+   ${secW(e,'vw','視野ごとの条件',e.vw?.rows?.length?`${e.vw.rows.length}視野`:'',viewsHTML(e,m))}
+   ${secW(e,'flow','加工フロー・加工図',[(e.stg||[]).length?`${e.stg.length}段階`:'',(e.figs||[]).length?`図${e.figs.length}枚`:''].filter(Boolean).join('・'),stagesHTML(e,m)+figsHTML(e,m))}
    <div class="row"><button class="btn sm ghost" data-act="tplfrom" data-m="${esc(e.m)}">⚙ この手法の項目${(m.inst||[]).length?'・装置':''}を編集</button></div>
    ${m.g==='ana'&&e.sid?`<div class="fd"><label for="c-src">解析するデータ（元の記録）</label><select class="in" id="c-src" data-c="src"><option value="">（指定なし）</option>${stepsOf(e.sid).filter(x=>!isAna(x)&&!x.plan&&x.id!==e.id).map(x=>`<option value="${esc(x.id)}" ${e.src===x.id?'selected':''}>${esc(fullName(x))} · ${esc(whenText(x))}${x.title?' · '+esc(x.title):''}</option>`).join('')}</select></div>`:''}
    ${m.g==='meet'?`<div class="fd"><label for="c-msid">マイルストーン</label><select class="in" id="c-msid" data-c="msid"><option value="">（なし）</option>${msOf(e.pid).map(x=>`<option value="${esc(x.id)}" ${e.msid===x.id?'selected':''}>◆ ${esc(x.n)}</option>`).join('')}</select></div>`:''}
    ${m.g==='meet'?`<div class="fd" id="fd-decide"><label for="c-decide">決定事項<span class="r">*</span></label><textarea class="in" id="c-decide" data-c="decide">${esc(e.decide)}</textarea></div>`:(e.path?legacyPath(e):'')}
-   ${memoBlock(e,m)}
-   <div class="fd"><label>写真（画面・試料・手書きメモ）</label>${S.assets?`<div class="ph">${(e.photos||[]).map((id,i)=>`<figure><a href="/_blob/${encodeURIComponent(id)}" target="_blank" rel="noopener"><img src="/_blob/${encodeURIComponent(id)}" alt="写真 ${i+1}" loading="lazy"></a><button data-act="rmph" data-i="${i}" aria-label="写真を外す">×</button></figure>`).join('')}</div><label class="btn sm" style="display:inline-flex;align-items:center;width:max-content">＋ 写真を追加<input type="file" accept="image/*" multiple id="phin" hidden></label>`:'<span class="mut">この表示では写真を保存できません。</span>'}</div>
-   <div class="fd"><label for="tdin">TODO・次にやること</label>${(e.todo||[]).map((t,i)=>`<label class="todo"><input type="checkbox" data-act="etd" data-i="${i}" ${t.done?'checked':''}><span style="flex:1;${t.done?'text-decoration:line-through;opacity:.6':''}">${esc(t.t)}</span><button class="btn sm ghost" data-act="rmtd" data-i="${i}" aria-label="削除">×</button></label>`).join('')}<div class="row" style="flex-wrap:nowrap"><input class="in" id="tdin" placeholder="例：FIBで再加工、厚さ50 nm目標"><button class="btn sm" data-act="addtd">追加</button></div></div>
+   ${secW(e,'memo','メモ',String(e.memo||'').replace(/\s+/g,' ').slice(0,40),memoBlock(e,m))}
+   ${secO(e,'ph','写真',(e.photos||[]).length?`${e.photos.length}枚`:'')}<div class="fd"><label>写真（画面・試料・手書きメモ）</label>${S.assets?`<div class="ph">${(e.photos||[]).map((id,i)=>`<figure><a href="/_blob/${encodeURIComponent(id)}" target="_blank" rel="noopener"><img src="/_blob/${encodeURIComponent(id)}" alt="写真 ${i+1}" loading="lazy"></a><button data-act="rmph" data-i="${i}" aria-label="写真を外す">×</button></figure>`).join('')}</div><label class="btn sm" style="display:inline-flex;align-items:center;width:max-content">＋ 写真を追加<input type="file" accept="image/*" multiple id="phin" hidden></label>`:'<span class="mut">この表示では写真を保存できません。</span>'}</div>
+   ${secC()}
+   ${secO(e,'td','TODO・次にやること',td?`未完了 ${td}件`:'')}<div class="fd"><label for="tdin">TODO・次にやること</label>${(e.todo||[]).map((t,i)=>`<label class="todo"><input type="checkbox" data-act="etd" data-i="${i}" ${t.done?'checked':''}><span style="flex:1;${t.done?'text-decoration:line-through;opacity:.6':''}">${esc(t.t)}</span><button class="btn sm ghost" data-act="rmtd" data-i="${i}" aria-label="削除">×</button></label>`).join('')}<div class="row" style="flex-wrap:nowrap"><input class="in" id="tdin" placeholder="例：FIBで再加工、厚さ50 nm目標"><button class="btn sm" data-act="addtd">追加</button></div></div>
+   ${secC()}
    <div class="row" style="border-top:1px solid var(--line);padding-top:12px"><button class="btn sm" data-act="dup">この条件で次の工程</button>${m.g!=='meet'?'<button class="btn sm" data-act="move">別サンプルへ移動</button>':''}<button class="btn sm ghost dan" data-act="dele">削除</button></div>
   </div></article>`;
 }
@@ -2062,7 +2104,7 @@ function recData(e){
   const known=new Set(flatF(fieldsOf(e)).map(f=>f.k));for(const k in e.f||{})if(!known.has(k)&&e.f[k])conds.push([e.lab?.[k]||k,e.f[k]]);
   const meas=mkOf(e).map(k=>{const mm=gm(k),c=[];for(const f of mfOf(e,k)){const v=e.mf?.[k]?.[f.k]||inhP(e,f.k,parentOf(e,k));if(v)c.push([f.l,v+(f.u?' '+f.u:'')]);for(const[g,arr] of actGroups(f,e.mf?.[k]?.[f.k]))for(const x of arr){const w=e.mf?.[k]?.[x.k];if(w)c.push([(g==='*'?f.l:g)+' › '+x.l,w+(x.u?' '+x.u:'')])}}return {n:mm.n,parent:parentOf(e,k)===e.m?'':gm(parentOf(e,k)).n,c}});
   const sf=sfOf(e)||[],flow=e.stg?.length?{cols:sf.map(f=>f.l+(f.u?` (${f.u})`:'')),rows:e.stg.map((x,i)=>[String(i+1),x.n||'',...sf.map(f=>x.v?.[f.k]||''),x.memo||''])}:null;
-  return {e,id:e.id,name:fullName(e),g:m.g,plan:!!e.plan,when:whenText(e).trim(),sort:(e.plan?'9999'+(e.pdate||''):(recDates(e)[0]||'')+' '+(e.time||'')),date:e.plan?(e.pdate||''):(recDates(e)[0]||''),title:e.title||'',sample:S.Sm.get(e.sid)?.name||(m.g==='meet'?'打ち合わせ':''),inst:ins?.n||'',src:e.src&&S.E.get(e.src)?fullName(S.E.get(e.src))+' '+whenText(S.E.get(e.src)):'',conds,meas,flow,memoH:memoHtmlOf(e),memo:e.memo||'',decide:e.decide||'',photos:e.photos||[],todo:e.todo||[],figs:(e.figs||[]).filter(f=>f.items?.length).map(f=>({name:f.name,svg:figSVG(f,{uid:'x'+e.id+f.id,stg:e.stg}),rows:figTable(f,e.stg)})),missing:missing(e).map(x=>x[1])}
+  return {e,id:e.id,name:fullName(e),g:m.g,plan:!!e.plan,when:whenText(e).trim(),sort:(e.plan?'9999'+(e.pdate||''):(recDates(e)[0]||'')+' '+(e.time||'')),date:e.plan?(e.pdate||''):(recDates(e)[0]||''),title:e.title||'',sample:S.Sm.get(e.sid)?.name||(m.g==='meet'?'打ち合わせ':''),inst:ins?.n||'',src:e.src&&S.E.get(e.src)?fullName(S.E.get(e.src))+' '+whenText(S.E.get(e.src)):'',conds,meas,flow,memoH:memoHtmlOf(e),memo:e.memo||'',decide:e.decide||'',photos:e.photos||[],todo:e.todo||[],views:(e.vw?.rows?.length?{cols:['視野',...(e.vw.cols||[]).map(k=>{const c=vwColDef(e,k);return c.l+(c.u?' ('+c.u+')':'')}),'メモ'],rows:e.vw.rows.map(r=>[r.n||'',...(e.vw.cols||[]).map(k=>r.v?.[k]||'同じ'),r.memo||''])}:null),figs:(e.figs||[]).filter(f=>f.items?.length).map(f=>({name:f.name,svg:figSVG(f,{uid:'x'+e.id+f.id,stg:e.stg}),rows:figTable(f,e.stg)})),missing:missing(e).map(x=>x[1])}
 }
 function buildModel(o){
   const p=S.P.get(o.pid),inR=d=>(!o.from||d>=o.from)&&(!o.to||d<=o.to);
@@ -2085,6 +2127,7 @@ async function modelHTML(M,embed,prog){
   const rec=r=>`<section class="rec"><h3><span class="dt">${esc(r.when||'')}</span> ${esc(r.name)}${r.title?` — ${esc(r.title)}`:''}</h3><p class="meta">${esc([M.order==='date'&&r.sample?'サンプル：'+r.sample:'',r.inst?'装置：'+r.inst:'',r.src?'元データ：'+r.src:'',r.plan?'予定':''].filter(Boolean).join('　'))}</p>
    ${M.inc.cond&&r.conds.length?tbl(r.conds):''}${M.inc.cond?r.meas.map(x=>`<h4>${esc(x.n)}${x.parent?`（${esc(x.parent)}内）`:''}</h4>${x.c.length?tbl(x.c):'<p class="meta">条件の記入なし</p>'}`).join(''):''}
    ${M.inc.flow&&r.flow?`<h4>加工フロー（${r.flow.rows.length}段階）</h4><table class="fl"><tr><th>#</th><th>ステップ</th>${r.flow.cols.map(c=>`<th>${esc(c)}</th>`).join('')}<th>メモ</th></tr>${r.flow.rows.map(row=>`<tr>${row.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`:''}
+   ${M.inc.cond&&r.views?`<h4>視野ごとの条件</h4><table class="fl"><tr>${r.views.cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr>${r.views.rows.map(row=>`<tr>${row.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`:''}
    ${M.inc.flow&&r.figs?.length?r.figs.map(g=>`<h4>${esc(g.name||'加工図')}</h4><div class="fig">${g.svg}</div>${g.rows.length?`<table class="fl"><tr><th>ステップ</th><th>種類</th><th>サイズ</th><th>方向</th><th>メモ</th></tr>${g.rows.map(row=>`<tr>${row.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`:''}`).join(''):''}
    ${r.decide?`<h4>決定事項</h4><p>${esc(r.decide).replace(/\n/g,'<br>')}</p>`:''}
    ${M.inc.memo&&(r.memo||r.memoH)?`<h4>メモ</h4><div class="memo">${embed?r.memoH.replace(/src="\/_blob\/([\w.%-]+)"/g,(_,id)=>`src="${imgMap.get(decodeURIComponent(id))||''}"`):r.memoH}</div>`:''}
@@ -2134,6 +2177,7 @@ async function modelDocx(M,prog){
       if(M.inc.cond&&r.conds.length)out.push(kv(r.conds));
       if(M.inc.cond)for(const x of r.meas){out.push(new Paragraph({heading:HeadingLevel.HEADING_3,children:[new TextRun(x.n+(x.parent?`（${x.parent}内）`:''))]}));if(x.c.length)out.push(kv(x.c))}
       if(M.inc.flow&&r.flow){out.push(new Paragraph({heading:HeadingLevel.HEADING_3,children:[new TextRun(`加工フロー（${r.flow.rows.length}段階）`)]}));out.push(new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({tableHeader:true,children:['#','ステップ',...r.flow.cols,'メモ'].map(c=>cell(c,true))}),...r.flow.rows.map(row=>new TableRow({children:row.map(c=>cell(c))}))]}))}
+      if(M.inc.cond&&r.views){out.push(new Paragraph({heading:HeadingLevel.HEADING_3,children:[new TextRun('視野ごとの条件')]}));out.push(new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({tableHeader:true,children:r.views.cols.map(c=>cell(c,true))}),...r.views.rows.map(row=>new TableRow({children:row.map(c=>cell(String(c)))}))]}))}
       if(M.inc.flow&&r.figs?.length)for(const g of r.figs){out.push(new Paragraph({heading:HeadingLevel.HEADING_3,children:[new TextRun(g.name||'加工図')]}));const im=await svgPng(g.svg,520);if(im)out.push(new Paragraph({children:[new ImageRun({type:'png',data:im.data,transformation:{width:im.w,height:im.h}})]}));if(g.rows.length)out.push(new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({tableHeader:true,children:['ステップ','種類','サイズ','方向','メモ'].map(c=>cell(c,true))}),...g.rows.map(row=>new TableRow({children:row.map(c=>cell(String(c)))}))]}))}
       if(r.decide){out.push(new Paragraph({heading:HeadingLevel.HEADING_3,children:[new TextRun('決定事項')]}));r.decide.split('\n').forEach(l=>out.push(P(l)))}
       if(M.inc.memo&&(r.memo||r.memoH)){out.push(new Paragraph({heading:HeadingLevel.HEADING_3,children:[new TextRun('メモ')]}));const t=document.createElement('template');t.innerHTML=r.memoH;out.push(...blocks(t.content,{}))}
@@ -2339,7 +2383,14 @@ async function onClick(ev){
     renderPage();touch();if(e.mk.includes(k))requestAnimationFrame(()=>{const b=[...document.querySelectorAll('.mblk')].pop();b?.scrollIntoView({block:'nearest',behavior:'smooth'})})}
   else if(a==='chip'&&e){const k=t.dataset.k,v=t.dataset.v,isC=!!t.dataset.c;const fd=isC?null:flatF(fieldsOf(e)).find(f=>f.k===k);const cur=String((isC?e[k]:e.f[k])||'');const nv=fd?.multi?togV(cur,v):cur===v?'':v;if(isC)e[k]=nv;else e.f[k]=nv;if(fd?.sub){renderPage();touch();return}
     const inp=document.getElementById('f-'+k);if(inp)inp.value=nv;t.parentElement.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(isOn(nv,c.dataset.v,fd?.multi))));updMiss();touch()}
-  else if(a==='jump'){const el=document.getElementById('f-'+t.dataset.k)||document.getElementById('c-'+t.dataset.k);el?.focus();el?.scrollIntoView({block:'center'})}
+  else if(a==='jump'){const el=document.getElementById('f-'+t.dataset.k)||document.getElementById('c-'+t.dataset.k);const sc=el?.closest('.sec');if(sc?.classList.contains('cl'))secSet(sc.dataset.sec,true);el?.focus();el?.scrollIntoView({block:'center'})}
+  else if(a==='secx'){const k=t.dataset.k;secSet(k,SECCL.has(k))}
+  else if(a==='secgo'){const k=t.dataset.k;if(SECCL.has(k))secSet(k,true);document.getElementById('sec-'+k)?.scrollIntoView({block:'start',behavior:'smooth'})}
+  else if(a==='secall'){const op=t.dataset.k==='open';document.querySelectorAll('.step .sec').forEach(x=>{const k=x.dataset.sec;if(op)SECCL.delete(k);else SECCL.add(k);x.classList.toggle('cl',!op);x.querySelector('.sech')?.setAttribute('aria-expanded',String(op))});try{localStorage.setItem('emnote-secs',JSON.stringify([...SECCL]))}catch(e){}}
+  else if(a==='vwadd'&&e){const V=e.vw=e.vw||{cols:[],rows:[]};const last=V.rows[V.rows.length-1];V.rows.push({id:rid(),n:'視野'+(V.rows.length+1),v:last?{...last.v}:{},memo:''});renderPage();touch();requestAnimationFrame(()=>{const l=document.querySelectorAll('[data-vw=n]');l[l.length-1]?.select()})}
+  else if(a==='vwdup'&&e){const V=e.vw,i=+t.dataset.i;const r=V.rows[i];V.rows.splice(i+1,0,{...clone(r),id:rid(),n:(r.n||'視野')+'の複製'});renderPage();touch()}
+  else if(a==='vwdel'&&e){const V=e.vw,i=+t.dataset.i,x=V.rows.splice(i,1)[0];renderPage();touch();toast(`「${x.n||'視野'}」を削除しました`,{label:'元に戻す',fn:()=>{if(st.cur!==e)return;e.vw.rows.splice(i,0,x);renderPage();touch()}})}
+  else if(a==='vwcolx'&&e){const k=t.dataset.k;e.vw.cols=e.vw.cols.filter(c=>c!==k);renderPage();touch()}
   else if(a==='copyprev'&&e){const pv=prevOf(e);if(pv){e.f={...e.f,...pv.f};if(!e.inst&&pv.inst)e.inst=pv.inst;if(pv.stg?.length&&!(e.stg||[]).length)e.stg=clone(pv.stg);if(pv.cf&&!e.cf)e.cf=clone(pv.cf);if(pv.csf&&!e.csf)e.csf=clone(pv.csf);if(pv.cmf&&!e.cmf)e.cmf=clone(pv.cmf);if(mkOf(pv).length){e.mk=[...new Set([...mkOf(e),...mkOf(pv)])];e.mp={...clone(pv.mp||{}),...(e.mp||{})};e.mf={...clone(pv.mf||{}),...(e.mf||{})};for(const k of mkOf(pv))e.mf[k]={...(e.mf[k]||{}),...clone(pv.mf?.[k]||{})}}renderPage();touch();toast(pv.date+' の条件をコピーしました。変わった所だけ直してください。')}}
   else if(a==='doneplan'&&e){Object.assign(e,donePatch(e));renderPage();touch();const id=e.id;toast('実施済みにしました',{label:'元に戻す',fn:()=>revertPlan(id)})}
   else if(a==='revplan'){revertPlan(t.dataset.id||e?.id)}
@@ -2404,7 +2455,7 @@ async function onClick(ev){
 let sampT=null,subT=null;
 /* ---------- 元に戻す／やり直す ---------- */
 const US=[],RS=[];
-const NOUNDO=new Set(['mcm','mcd','olsync','rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
+const NOUNDO=new Set(['secx','secgo','secall','mcm','mcd','olsync','rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
 const cmpCur=()=>st.cur?JSON.stringify({...st.cur,updatedAt:0}):null;
 const snapAll=()=>({cid:st.cur?.id||null,c:cmpCur(),T:JSON.stringify(T)});
 function pushU(x){US.push(x);if(US.length>60)US.shift();RS.length=0;updUB()}
@@ -2427,9 +2478,15 @@ document.addEventListener('focusin',ev=>{const el=ev.target;if(el.closest?.('#pa
 document.addEventListener('change',ev=>{const el=ev.target;if(!typeSnap||!el.closest?.('#page,#tpl'))return;setTimeout(()=>{afterAct(typeSnap);typeSnap=snapAll()},0)});
 document.addEventListener('keydown',ev=>{const mod=isMac?ev.metaKey:ev.ctrlKey;if(!mod||ev.altKey)return;const k=ev.key.toLowerCase();
   if((k==='z'||k==='y')&&!isTextEl(document.activeElement)&&!$('.dlg')&&!$('.pal')){ev.preventDefault();(k==='y'||ev.shiftKey)?doRedo():doUndo()}});
+document.addEventListener('change',ev=>{const t=ev.target;if(!t.matches?.('[data-vwcol]')||!st.cur)return;const e=st.cur;let k=t.value;t.value='';if(!k)return;
+  if(k==='__x'){const box=t.parentElement;if(box.querySelector('.vwx'))return;const i=document.createElement('input');i.className='in vwx';i.placeholder='項目名（例：位置、傾斜角）';i.style.maxWidth='220px';box.append(i);i.focus();
+    let fin=false;const done=()=>{if(fin)return;fin=true;const n=i.value.trim();i.remove();if(!n)return;const kk='x:'+n;const V=e.vw=e.vw||{cols:[],rows:[]};if(!V.cols.includes(kk))V.cols.push(kk);if(!V.rows.length)V.rows.push({id:rid(),n:'視野1',v:{},memo:''});renderPage();touch()};
+    i.addEventListener('keydown',x=>{if(x.key==='Enter'&&!x.isComposing){x.preventDefault();done()}if(x.key==='Escape')i.remove()});i.addEventListener('blur',done);return}
+  const V=e.vw=e.vw||{cols:[],rows:[]};if(!V.cols.includes(k))V.cols.push(k);if(!V.rows.length)V.rows.push({id:rid(),n:'視野1',v:{},memo:''},{id:rid(),n:'視野2',v:{},memo:''});renderPage();touch()});
 document.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.classList?.contains('rted')){syncMemo(t);return}
+  if(t.dataset?.vw&&st.cur){const e=st.cur,r=e.vw?.rows?.[+t.dataset.i];if(!r)return;if(t.dataset.vw==='v'){r.v=r.v||{};r.v[t.dataset.k]=t.value}else r[t.dataset.vw]=t.value;touch();return}
   if(t.id==='sq'){st.q=t.value;renderSide();return}
   if(t.id==='olon'){OL.on=t.checked;try{localStorage.setItem('emnote-olsync',t.checked?'1':'0')}catch(e){}if(t.checked)olSync(true);return}
   if(t.id==='offon'){OFF.on=t.checked;try{localStorage.setItem('emnote-offon',t.checked?'1':'0')}catch(e){}if(t.checked)offWrite(true);return}
