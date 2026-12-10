@@ -1704,7 +1704,25 @@ function icsDoc(evs){return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//EM jikke
 async function icsSave(list,name){const evs=list.map(icsEvent).filter(Boolean);if(!evs.length){toast('予定日が入っている予定がありません');return}
   if(await saveFile(name,new Blob([icsDoc(evs)],{type:'text/calendar'})))toast(evs.length===1?'ダウンロードしたファイルを開くと、Outlookに予定が入ります':`${evs.length}件の予定を書き出しました。Outlookの「インポート」で取り込めます`)}
 function icsAll(pf){const t0=today();const list=[...liveE()].filter(e=>live(e)&&e.plan&&e.pdate&&(e.pend||e.pdate)>=t0&&(!pf||e.pid===pf)).sort((a,b)=>a.pdate.localeCompare(b.pdate));icsSave(list,`EMノート_予定_${t0}.ics`)}
-async function openRsv(e){const p=rsvOf(e);if(!p){toast('この装置の予約表が登録されていません。設定 → 装置ごとの設定で登録できます');return}openPath(p,true)}
+const OLK=()=>{try{return localStorage.getItem('emnote-outlook')||'work'}catch(e){return 'work'}};
+function olkURL(e){const m=gm(e.m),s=S.Sm.get(e.sid),p=S.P.get(e.pid);const end=e.pend&&e.pend>e.pdate?e.pend:e.pdate;
+  const addDay=(x,n)=>{const t=new Date(x+'T00:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
+  const q=new URLSearchParams({path:'/calendar/action/compose',rru:'addevent',subject:eqName(e),
+    body:[p?.name?'プロジェクト：'+p.name:'',s?.name?'サンプル：'+s.name:'',m.n+(e.title?'：'+e.title:''),rsvOf(e)?'予約表：'+rsvOf(e):'','（EM実験ノートから追加）'].filter(Boolean).join('\n')});
+  if(e.ptime){const [h,mi]=e.ptime.split(':').map(Number);q.set('startdt',`${e.pdate}T${pad(h)}:${pad(mi)}:00`);q.set('enddt',`${end}T${pad(Math.min(h+1,23))}:${pad(mi)}:00`)}
+  else{q.set('startdt',e.pdate);q.set('enddt',addDay(end,1));q.set('allday','true')}
+  return `https://${OLK()==='personal'?'outlook.live.com':'outlook.office.com'}/calendar/0/deeplink/compose?`+q.toString()}
+function addOutlook(e){if(!e.pdate){toast('予定日を入れてください');return}
+  if(OLK()==='ics'){icsSave([e],`${eqName(e).replace(/[\\/:*?"<>|]/g,'_')}_${e.pdate}.ics`);return}
+  const a=document.createElement('a');a.href=olkURL(e);a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();toast('Outlookの予定作成画面を開きました。内容を確認して「保存」を押してください')}
+function excelURI(p){let u;if(/^https?:\/\//i.test(p))u=p;else if(/^\\\\/.test(p))u='file://'+p.replace(/^[\\/]+/,'').replace(/[\\/]+/g,'/');else if(/^[A-Za-z]:[\\/]/.test(p))u='file:///'+p.replace(/[\\/]+/g,'/');else return null;
+  return 'ms-excel:ofe|u|'+encodeURI(u).replace(/#/g,'%23')}
+async function openRsv(e){const p=rsvOf(e);if(!p){toast('この装置の予約表が登録されていません。設定 → 装置ごとの設定で登録できます');return}
+  if(DK.inApp&&DK.api?.shell){openPath(p,true);return}
+  const isX=/\.(xlsx?|xlsm|xlsb|csv)$/i.test(p)||/^https?:/i.test(p);const uri=isX?excelURI(p):null;
+  try{await navigator.clipboard.writeText(p)}catch(err){}
+  if(uri){const a=document.createElement('a');a.href=uri;document.body.append(a);a.click();a.remove();toast('Excelで開いています。「Excelを開きますか」と聞かれたら許可してください。開かないときは、パスをコピー済みなのでエクスプローラーに貼り付けてください')}
+  else openPath(p,true)}
 async function openPath(raw,openFile){
   const p=String(raw||'').trim().replace(/^"(.*)"$/,'$1');if(!p){toast('データ保存先が空です');return}
   if(/^https?:\/\//i.test(p)){const a=document.createElement('a');a.href=p;a.target='_blank';a.rel='noopener';document.body.append(a);a.click();a.remove();return}
@@ -1791,7 +1809,7 @@ function methodEd(k){
   <div class="seg wrap" role="group" aria-label="装置"><button data-act="tisel" data-id="" aria-pressed="${!ins}">共通（装置を選ばないとき）</button>${insts.map(i=>`<button data-act="tisel" data-id="${esc(i.id)}" aria-pressed="${ins?.id===i.id}">${esc(i.n||'（名前なし）')}</button>`).join('')}<button data-act="tiadd">＋ 装置を追加</button></div>
   <div class="ibox">
    ${ins?`<div class="row" style="align-items:end"><div class="fd" style="flex:1 1 220px"><label for="tin">装置名</label><input class="in" id="tin" data-t="in" value="${esc(ins.n)}" placeholder="例：JEM-ARM200F、Helios 5"></div><button class="btn ghost dan" data-act="tidel">この装置を削除</button></div>`:''}
-   ${m.g!=='meet'?`<div class="fd" style="margin-top:10px"><label for="trsv">装置の予約表（Excelなどのパス）${ins?'':'・共通'}</label><input class="in" id="trsv" data-t="${ins?'irsv':'mrsv'}" value="${esc(ins?ins.rsv||'':m.rsv||'')}" placeholder="例：\\\\server\\共有\\装置予約\\TEM予約表.xlsx" spellcheck="false"><span class="mut" style="font-size:12.5px">予定の工程の「📋 予約表を開く」で開きます。エクスプローラーでファイルを Shift＋右クリック →「パスのコピー」で取れます。デスクトップアプリではそのまま開き、ブラウザ・PWA版ではパスをコピーします。</span></div>`:''}
+   ${m.g!=='meet'?`<div class="fd" style="margin-top:10px"><label for="trsv">装置の予約表（Excelなどのパス）${ins?'':'・共通'}</label><input class="in" id="trsv" data-t="${ins?'irsv':'mrsv'}" value="${esc(ins?ins.rsv||'':m.rsv||'')}" placeholder="例：\\\\server\\共有\\装置予約\\TEM予約表.xlsx" spellcheck="false"><span class="mut" style="font-size:12.5px">予定の工程の「📋 予約表を開く」で開きます。エクスプローラーでファイルを Shift＋右クリック →「パスのコピー」で取れます。PWA版・ブラウザではExcelを起動して開きます（開けないときはパスをコピーします）。SharePointやOneDriveに置いた予約表なら、そのURLを入れるのが確実です。</span></div>`:''}
    <div class="fg" style="margin-top:10px"><div class="fd"><label for="tmemo">メモ欄の書き方テンプレート</label><textarea class="in" id="tmemo" data-t="${ins?'imemo':'mmemo'}" placeholder="新しい記録のメモ欄に最初から入る文章。例：&#10;■ 目的：&#10;■ 観察位置：&#10;■ 結果：" style="min-height:110px">${esc(ins?ins.memo||'':m.memo||'')}</textarea></div>
 </div>
   </div>`:''}
@@ -2232,8 +2250,9 @@ async function onClick(ev){
   else if(a==='cmfreset'&&e){const mm=t.dataset.mm,c=e.cmf?.[mm];if(!c)return;delete e.cmf[mm];renderPage();touch();toast('標準の項目に戻しました',{label:'元に戻す',fn:()=>{if(st.cur!==e)return;e.cmf=e.cmf||{};e.cmf[mm]=c;renderPage();touch()}})}
   else if(a==='openpath'&&e){openPath(e.path)}
   else if(a==='rsvopen'){const x=t.dataset.id?S.E.get(t.dataset.id):e;if(x)openRsv(x)}
-  else if(a==='icsone'){const x=t.dataset.id?S.E.get(t.dataset.id):e;if(x)icsSave([x],`${eqName(x).replace(/[\\/:*?"<>|]/g,'_')}_${x.pdate||''}.ics`)}
+  else if(a==='icsone'){const x=t.dataset.id?S.E.get(t.dataset.id):e;if(x)addOutlook(x)}
   else if(a==='icsall'){icsAll(st.tpf)}
+  else if(a==='olk'){try{localStorage.setItem('emnote-outlook',t.dataset.k)}catch(e){}renderTpl()}
   else if(a==='pathclr'&&e){e.path='';renderPage();touch()}
   else if(a==='memofull'&&e){openMemoFull()}
   else if(a==='meetadd'){if(st.cur)await closeStep();meetDialog(t.dataset.mid||'')}
@@ -2321,7 +2340,7 @@ async function onClick(ev){
 let sampT=null,subT=null;
 /* ---------- 元に戻す／やり直す ---------- */
 const US=[],RS=[];
-const NOUNDO=new Set(['rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
+const NOUNDO=new Set(['olk','rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
 const cmpCur=()=>st.cur?JSON.stringify({...st.cur,updatedAt:0}):null;
 const snapAll=()=>({cid:st.cur?.id||null,c:cmpCur(),T:JSON.stringify(T)});
 function pushU(x){US.push(x);if(US.length>60)US.shift();RS.length=0;updUB()}
@@ -2544,6 +2563,9 @@ function appEd(){
   :DK.state==='installed'?`<p>このコンピュータにはインストール済みです。</p>${DK.api?.install?.open?'<button class="btn pri" data-act="install">アプリで開く</button>':''}`
   :`<p>デスクトップアプリとして使うには、Claude のデスクトップアプリ（Mac／Windows）でこのページを開き、上部の「アプリとして入れる」ボタン、またはアーティファクトのメニューの「Install as app」から入れてください。入れたあとはDockやスタートメニューから直接起動できます。</p>`}
   ${S.mode==='off'?'':offSec()}
+  <h3 class="h2">Outlookへの追加</h3><p class="mut" style="margin:0 0 8px">「📅 Outlookに追加」を押したときの動きです（この端末だけの設定）。</p>
+  <div class="seg wrap" role="group" aria-label="Outlookの種類">${[['work','職場のOutlook（Microsoft 365）'],['personal','個人のOutlook.com'],['ics','予定ファイル（.ics）を作る']].map(([k,l])=>`<button data-act="olk" data-k="${k}" aria-pressed="${OLK()===k}">${l}</button>`).join('')}</div>
+  <p class="mut" style="font-size:12.5px;margin:6px 0 0">Microsoft 365・Outlook.comでは、ブラウザでOutlookの予定作成画面が開き、名前（装置名）や日時が入った状態になります。「保存」を押すと、PCのOutlookやスマホのOutlookにも同じ予定が入ります。</p>
   <h3 class="h2">キーボードショートカット</h3><div>${shortcuts.map(([k,l])=>`<div class="trr2" style="grid-template-columns:140px 1fr"><kbd style="font:600 13px Inter,system-ui">${esc(k)}</kbd><span>${esc(l)}</span></div>`).join('')}</div>`;
 }
 
