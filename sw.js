@@ -1,6 +1,6 @@
 /* EM実験ノート：オフラインで開けるようにする（アプリ本体だけを保存。データは扱いません） */
-const V='20261210111911-1df28645';
-const SHELL=['./','./index.html','./manifest.webmanifest','./supabase.js','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
+const V='20261210121049-99ce6d1c';
+const SHELL=['./','./index.html','./manifest.webmanifest','./firebase.js','./icon-192.png','./icon-512.png','./apple-touch-icon.png'];
 const RT_HOSTS=['cdn.jsdelivr.net','cdnjs.cloudflare.com','fonts.googleapis.com','fonts.gstatic.com','unpkg.com'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open('shell-'+V).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('shell-')&&k!=='shell-'+V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

@@ -673,15 +673,18 @@ html .offbar-unused{position:fixed;left:50%;transform:translateX(-50%);bottom:14
 .flg i{font:700 11px Inter,system-ui;color:#fff;border-radius:50%;width:20px;height:20px;display:grid;place-items:center;font-style:normal;flex:none}.flg small{margin-left:auto;color:var(--mut)}.flg[data-none] {opacity:.65}
 </style>
 
-<script src="supabase.js?v=2.119.2"></script>
-<script>window.EMN_CFG={"url": "https://wcfwfstrztmeqwskfzlx.supabase.co", "key": "sb_publishable_ADdxMOcZU4EalkL9F0mrSw_sLd_T_9k"};</script>
+<script src="firebase.js?v=13.4.0"></script>
+<script>window.EMN_CFG={"apiKey": "AIzaSyCTly7Z0AkCgU9KBG0IYCaIJq-Sit0FsS4", "authDomain": "emnote-9fecf.firebaseapp.com", "projectId": "emnote-9fecf"};</script>
 <script id="emn-pwa">
 /* ===== EM実験ノート PWA版：ログイン・端末内暗号化・Supabase同期（Claude版のデータ層と同じ形で動く） ===== */
 (()=>{
 const CFG=window.EMN_CFG||{};window.EMN_PWA=true;
 const $=s=>document.querySelector(s);
 const escH=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let sb=null;try{sb=window.supabase.createClient(CFG.url,CFG.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'emn-auth',detectSessionInUrl:false}})}catch(e){console.error(e)}
+let FB=null,AUTH=null,FS=null;try{FB=firebase.initializeApp(CFG);AUTH=firebase.auth();FS=firebase.firestore();try{FS.settings({experimentalAutoDetectLongPolling:true,ignoreUndefinedProperties:true})}catch(e){}}catch(e){console.error(e)}
+const uref=()=>FS.collection('users').doc(UID);
+const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
+const fbErr=e=>{const c=e?.code||'';return c==='auth/network-request-failed'||c==='unavailable'?'ネットワークにつながりません（所内のフィルターや電波を確認してください）':c==='auth/too-many-requests'?'試行回数が多すぎます。しばらく待ってからもう一度試してください':c==='permission-denied'?'アクセスが拒否されました（Firestoreのルールを確認してください）':(e?.message||String(e))};
 /* ---------- IndexedDB ---------- */
 const IDB=(()=>{let p=null;const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('emn-pwa',1);r.onupgradeneeded=()=>{const d=r.result;for(const n of ['docs','kv','blobs'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n)};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
   const tx=async(st,mode,fn)=>{const d=await open();return new Promise((res,rej)=>{const t=d.transaction(st,mode),s=t.objectStore(st);let out;const q=fn(s);if(q&&'onsuccess' in q)q.onsuccess=()=>{out=q.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})};
@@ -716,10 +719,9 @@ async function loginUI(){
   const el=gate(`<p>ログインしてください。</p><form style="display:grid;gap:10px" autocomplete="on"><label>メールアドレス<input type="email" id="pe" autocomplete="username" required></label><label>パスワード<input type="password" id="pp" autocomplete="current-password" required></label><div class="err" id="perr"></div><button type="submit">ログイン</button></form><p class="mut">アカウントはSupabaseの管理画面で作ったものを使います。</p>`);
   return waitForm(el,async el=>{const e=el.querySelector('#pe').value.trim(),p=el.querySelector('#pp').value;const er=el.querySelector('#perr');er.textContent='';
     if(!navigator.onLine){er.textContent='ネットにつながっていません。最初のログインにはネット接続が必要です。';return}
-    const {data,error}=await sb.auth.signInWithPassword({email:e,password:p});if(error){er.textContent=/invalid/i.test(error.message)?'メールアドレスかパスワードが違います。':'ログインできませんでした：'+error.message;return}return data.session})}
+    try{const r=await AUTH.signInWithEmailAndPassword(e,p);return r.user}catch(x){const c=x?.code||'';er.textContent=/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c)?'メールアドレスかパスワードが違います。':'ログインできませんでした：'+fbErr(x);return}})}
 async function keyUI(uid){
-  const {data:row,error}=await sb.from('emn_keys').select('*').eq('user_id',uid).maybeSingle();
-  if(error)throw new Error('鍵の情報を読み込めませんでした：'+error.message);
+  let row=null;try{const d=await FS.collection('users').doc(uid).collection('meta').doc('key').get({source:'server'});row=d.exists?d.data():null}catch(x){throw new Error('鍵の情報を読み込めませんでした：'+fbErr(x))}
   if(row){const el=gate(`<p>この端末で初めて開くので、<b>合言葉</b>を入力してください。</p><form style="display:grid;gap:10px"><input type="text" autocomplete="username" value="emnote" hidden><label>合言葉<input type="password" id="pk" autocomplete="current-password" required></label><div class="err" id="perr"></div><button type="submit">開く</button></form><p class="mut">合言葉はこの端末に鍵として保存され、次からは聞かれません。</p>`);
     return waitForm(el,async el=>{const er=el.querySelector('#perr');er.textContent='確認中…';const k=await deriveKey(el.querySelector('#pk').value,unb64(row.salt),row.iter);
       try{const t=TD.decode(await dec(k,row.chk_iv,row.chk,'chk'));if(t!=='emnote-ok')throw 0}catch(e){er.textContent='合言葉が違います。';return}return k})}
@@ -727,25 +729,25 @@ async function keyUI(uid){
   return waitForm(el,async el=>{const a=el.querySelector('#pk1').value,b=el.querySelector('#pk2').value,er=el.querySelector('#perr');
     if(a.length<10){er.textContent='10文字以上にしてください。';return}if(a!==b){er.textContent='2回の入力が一致しません。';return}
     er.textContent='準備中…';const salt=crypto.getRandomValues(new Uint8Array(16)),iter=600000;const k=await deriveKey(a,salt,iter);const c=await enc(k,TE.encode('emnote-ok'),'chk');
-    const {error}=await sb.from('emn_keys').insert({user_id:uid,salt:b64(salt),iter,chk_iv:c.iv,chk:c.ct});if(error){er.textContent='保存できませんでした：'+error.message;return}return k})}
+    try{await FS.collection('users').doc(uid).collection('meta').doc('key').set({salt:b64(salt),iter,chk_iv:c.iv,chk:c.ct,created:TS()})}catch(x){er.textContent='保存できませんでした：'+fbErr(x);return}return k})}
 /* ---------- 起動時のログインと鍵 ---------- */
 let UID=null,KEY=null,SESSION=null;
 const ready=(async()=>{try{return await start()}catch(e){gate(`<p>開けませんでした。</p><p class="mut">${escH(e?.message||e)}</p><p class="mut">はじめての端末では、ログインと合言葉の確認にネット接続が必要です。</p><button onclick="location.reload()">もう一度試す</button>`);throw e}})();
 async function start(){
-  if(!sb){gate('<p>アプリの設定（Supabaseの接続先）が読み込めませんでした。</p>');throw new Error('no supabase')}
+  if(!AUTH){gate('<p>アプリの設定（Firebaseの接続先）が読み込めませんでした。</p>');throw new Error('no firebase')}
   gate('<p class="mut">読み込み中…</p>');
-  let s=null;try{const r=await sb.auth.getSession();s=r.data.session}catch(e){}
+  let s=await new Promise(res=>{const un=AUTH.onAuthStateChanged(u=>{un();res(u)});setTimeout(()=>res(AUTH.currentUser),8000)});
   const lastUid=localStorage.getItem('emn-uid');
-  if(s)UID=s.user.id;else if(!navigator.onLine&&lastUid)UID=lastUid;
+  if(s)UID=s.uid;else if(!navigator.onLine&&lastUid)UID=lastUid;
   if(UID)KEY=await IDB.get('kv','key:'+UID).catch(()=>null);
   if(!UID||!KEY){
-    if(!s){s=await loginUI();UID=s.user.id}
+    if(!s){s=await loginUI();UID=s.uid}
     if(lastUid&&lastUid!==UID){await IDB.clear('docs');await IDB.clear('blobs');await IDB.clear('kv')}
     KEY=await IDB.get('kv','key:'+UID).catch(()=>null);
     if(!KEY){KEY=await keyUI(UID);await IDB.put('kv','key:'+UID,KEY)}
   }
   SESSION=s;localStorage.setItem('emn-uid',UID);gateOff();
-  sb.auth.onAuthStateChange((ev,ss)=>{SESSION=ss;if(ev==='SIGNED_IN'||ev==='TOKEN_REFRESHED')kick()});
+  AUTH.onAuthStateChanged(u=>{const was=SESSION;SESSION=u;if(u&&!was)kick()});
   return true}
 /* ---------- ローカル保存と同期 ---------- */
 const mem={},subs={},dsubs={};let firstPull=false,pending=0,lastSync=0,syncing=false,err='',online=navigator.onLine;
@@ -762,32 +764,32 @@ async function writeLocal(c,id,data,del){await loaded;const m=(mem[c]=mem[c]||ne
 let pT=null;const schedPush=()=>{clearTimeout(pT);pT=setTimeout(push,400)};
 async function push(){if(!online||!SESSION||!KEY||syncing==='push')return;const dirty=[];for(const c in mem)for(const r of mem[c].values())if(r.dirty)dirty.push(r);
   if(!dirty.length){chip();return}syncing='push';chip();
-  try{for(let i=0;i<dirty.length;i+=40){const part=dirty.slice(i,i+40);const rows=[];
-      for(const r of part){const e=r.del?{iv:null,ct:null}:await enc(KEY,TE.encode(JSON.stringify(r.data)),r.col+'/'+r.id);rows.push({user_id:UID,col:r.col,id:r.id,iv:e.iv,ct:e.ct,mt:r.mt,deleted:r.del})}
-      const {error}=await sb.from('emn_docs').upsert(rows,{onConflict:'user_id,col,id'});if(error)throw error;
+  try{for(let i=0;i<dirty.length;i+=200){const part=dirty.slice(i,i+200);const rows=[];const b=FS.batch();
+      for(const r of part){const e=r.del?{iv:null,ct:null}:await enc(KEY,TE.encode(JSON.stringify(r.data)),r.col+'/'+r.id);const row={col:r.col,id:r.id,iv:e.iv,ct:e.ct,mt:r.mt,deleted:r.del};rows.push(row);b.set(uref().collection('docs').doc(r.col+'__'+r.id),{...row,updatedAt:TS()})}
+      await Promise.race([b.commit(),new Promise((_,rej)=>setTimeout(()=>rej(new Error('送信がタイムアウトしました')),30000))]);
       const done=[];for(let j=0;j<part.length;j++){const r=part[j],cur=mem[r.col].get(r.id);if(cur&&cur.mt===rows[j].mt&&cur.dirty){cur.dirty=0;pending--;done.push([mkey(r.col,r.id),cur])}}await IDB.putMany('docs',done)}
-    err='';lastSync=Date.now()}catch(e){err=e?.message||String(e);console.warn('push',e)}finally{syncing=false;chip()}
+    err='';lastSync=Date.now()}catch(e){err=fbErr(e);console.warn('push',e)}finally{syncing=false;chip()}
   await pushBlobs()}
 async function applyRow(row,changed){const m=(mem[row.col]=mem[row.col]||new Map());const cur=m.get(row.id);const mt=+row.mt||0;
   if(cur&&cur.dirty&&cur.mt>=mt)return false;if(cur&&!cur.dirty&&cur.mt===mt&&!!cur.del===!!row.deleted)return false;if(cur&&cur.mt>mt)return false;
   let data=null;if(!row.deleted){if(!row.ct)return false;try{data=JSON.parse(TD.decode(await dec(KEY,row.iv,row.ct,row.col+'/'+row.id)))}catch(e){console.warn('decrypt failed',row.col,row.id);return false}}
   const r={uid:UID,col:row.col,id:row.id,data,mt,del:!!row.deleted,dirty:0};if(cur?.dirty)pending--;m.set(row.id,r);changed.set(mkey(row.col,row.id),r);return true}
-async function pull(){if(!online||!SESSION||!KEY||syncing)return false;syncing='pull';chip();
-  try{const cur=await IDB.get('kv','cursor:'+UID);const since=cur?new Date(new Date(cur).getTime()-120000).toISOString():'1970-01-01T00:00:00Z';let max=cur||null,from=0;const changed=new Map();
-    for(;;){const {data,error}=await sb.from('emn_docs').select('col,id,iv,ct,mt,deleted,updated_at').eq('user_id',UID).gte('updated_at',since).order('updated_at',{ascending:true}).range(from,from+499);if(error)throw error;
-      for(const row of data){await applyRow(row,changed);if(!max||row.updated_at>max)max=row.updated_at}if(data.length<500)break;from+=500}
-    if(changed.size)await IDB.putMany('docs',[...changed]);if(max)await IDB.put('kv','cursor:'+UID,max);
-    const cols=new Set([...changed.values()].map(r=>r.col));err='';lastSync=Date.now();syncing=false;
-    if(!firstPull){firstPull=true;for(const c of new Set([...Object.keys(subs),...Object.keys(dsubs).map(k=>k.split('|')[0])]))emit(c,{fromCache:false,hasPendingWrites:false})}
-    else for(const c of cols)emit(c,{fromCache:false,hasPendingWrites:false});return true}
-  catch(e){err=e?.message||String(e);console.warn('pull',e);return false}finally{syncing=false;chip()}}
-async function kick(){await loaded;await push();await pull();if(!firstPull)finishFirst()}
+/* サーバーの変更を受け取る（最後に受け取った時刻より新しいものだけ・その後はリアルタイム） */
+let unsub=null;
+async function listen(){if(unsub||!SESSION||!KEY)return;const cur=+(await IDB.get('kv','cursor:'+UID)||0);const since=firebase.firestore.Timestamp.fromMillis(Math.max(0,cur-120000));
+  unsub=uref().collection('docs').where('updatedAt','>=',since).onSnapshot(async snap=>{const changed=new Map();let max=+(await IDB.get('kv','cursor:'+UID)||0);
+      for(const ch of snap.docChanges()){if(ch.type==='removed')continue;const d=ch.doc.data({serverTimestamps:'none'});if(!d||!d.col)continue;await applyRow(d,changed);const t=d.updatedAt?.toMillis?.();if(t&&t>max)max=t}
+      if(changed.size)await IDB.putMany('docs',[...changed]);if(max)await IDB.put('kv','cursor:'+UID,max);
+      const cols=new Set([...changed.values()].map(r=>r.col));
+      if(!snap.metadata.fromCache){err='';lastSync=Date.now();if(!firstPull){firstPull=true;for(const c of new Set([...Object.keys(subs),...Object.keys(dsubs).map(k=>k.split('|')[0])]))emit(c,{fromCache:false,hasPendingWrites:false});return}}
+      for(const c of cols)emit(c,{fromCache:false,hasPendingWrites:false});chip()},
+    e=>{err=fbErr(e);console.warn('listen',e);unsub=null;chip();setTimeout(listen,15000)})}
+async function kick(){await loaded;await push();listen()}
 function finishFirst(){if(firstPull)return;firstPull=true;for(const c of new Set([...Object.keys(subs),...Object.keys(dsubs).map(k=>k.split('|')[0])]))emit(c,{fromCache:false,hasPendingWrites:false})}
-let rtOn=false;function realtime(){if(rtOn||!SESSION)return;rtOn=true;try{sb.channel('emn-'+UID).on('postgres_changes',{event:'*',schema:'public',table:'emn_docs',filter:'user_id=eq.'+UID},async p=>{const row=p.new;if(!row||!row.col)return;const ch=new Map();if(await applyRow(row,ch)){await IDB.putMany('docs',[...ch]);emit(row.col,{fromCache:false,hasPendingWrites:false})}}).subscribe()}catch(e){console.warn('realtime',e)}}
-addEventListener('online',()=>{online=true;chip();kick()});addEventListener('offline',()=>{online=false;chip()});
+addEventListener('online',()=>{online=true;try{FS.enableNetwork()}catch(e){}chip();kick()});addEventListener('offline',()=>{online=false;chip()});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')kick()});
 setInterval(()=>{if(document.visibilityState==='visible')kick()},60000);
-ready.then(()=>loaded).then(()=>{realtime();kick();setTimeout(finishFirst,online?8000:300)});
+ready.then(()=>loaded).then(()=>{kick();setTimeout(finishFirst,online?10000:300)});
 /* ---------- Claude版と同じ形のデータAPI ---------- */
 function docRef(c,id){return {id,
   set:o=>writeLocal(c,id,o,false),delete:()=>writeLocal(c,id,null,true),
@@ -798,13 +800,16 @@ const DB={collection:colRef,doc:path=>{const [c,id]=path.split('/');return docRe
 /* ---------- 写真（暗号化して保存） ---------- */
 const urlCache=new Map();
 async function getBlob(id){await ready;let r=await IDB.get('blobs',UID+'|'+id);
-  if(!r&&online&&SESSION){const {data}=await sb.from('emn_blobs').select('id,iv,ct,type').eq('user_id',UID).eq('id',id).maybeSingle();if(data){r={iv:data.iv,ct:data.ct,type:data.type,dirty:0};await IDB.put('blobs',UID+'|'+id,r)}}
+  if(!r&&online&&SESSION){try{const d=await uref().collection('blobs').doc(id).get();if(d.exists){const x=d.data();let ct=x.ct||'';if(x.n){const parts=[];for(let i=0;i<x.n;i++){const p=await uref().collection('blobs').doc(id+'__p'+i).get();parts.push(p.data()?.ct||'')}ct=parts.join('')}r={iv:x.iv,ct,type:x.type,dirty:0};await IDB.put('blobs',UID+'|'+id,r)}}catch(e){console.warn('blob get',e)}}
   if(!r)return null;const bytes=await dec(KEY,r.iv,r.ct,'blob/'+id);return {bytes,type:r.type||'image/jpeg'}}
 async function putBlob(id,bytes,type){const e=await enc(KEY,bytes,'blob/'+id);await IDB.put('blobs',UID+'|'+id,{iv:e.iv,ct:e.ct,type,dirty:1});pushBlobs()}
 let pb=false;async function pushBlobs(){if(pb||!online||!SESSION)return;pb=true;try{  /* IDBの値にはキーが入っていないので、キーと値を取り直す */
   const d=await new Promise((res,rej)=>{const r=indexedDB.open('emn-pwa',1);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
   const list=await new Promise((res,rej)=>{const out=[];const t=d.transaction('blobs','readonly').objectStore('blobs').openCursor();t.onsuccess=()=>{const c=t.result;if(!c){res(out);return}if(c.value.dirty&&String(c.key).startsWith(UID+'|'))out.push([c.key,c.value]);c.continue()};t.onerror=()=>rej(t.error)});
-  for(const [k,v] of list){const id=String(k).slice(UID.length+1);const {error}=await sb.from('emn_blobs').upsert({user_id:UID,id,iv:v.iv,ct:v.ct,type:v.type},{onConflict:'user_id,id'});if(!error){v.dirty=0;await IDB.put('blobs',k,v)}}}
+  for(const [k,v] of list){const id=String(k).slice(UID.length+1);try{const CH=800000,col=uref().collection('blobs');
+      if(v.ct.length>CH){const n=Math.ceil(v.ct.length/CH);for(let i=0;i<n;i++)await col.doc(id+'__p'+i).set({ct:v.ct.slice(i*CH,(i+1)*CH)});await col.doc(id).set({iv:v.iv,type:v.type||'',n,updatedAt:TS()})}
+      else await col.doc(id).set({iv:v.iv,ct:v.ct,type:v.type||'',updatedAt:TS()});
+      v.dirty=0;await IDB.put('blobs',k,v)}catch(e){console.warn('blob put',e)}}}
   catch(e){console.warn('blobs',e)}finally{pb=false}}
 const ASSETS={upload:async blob=>{await ready;const id='b'+genId();const bytes=new Uint8Array(await blob.arrayBuffer());await putBlob(id,bytes,blob.type||'image/jpeg');return {id}},
   importBlob:async(id,dataUrl)=>{await ready;if(!/^[\w.-]+$/.test(id))return;const m=/^data:([^;,]*)(;base64)?,(.*)$/s.exec(dataUrl||'');if(!m)return;const bytes=m[2]?unb64(m[3]):TE.encode(decodeURIComponent(m[3]));await putBlob(id,bytes,m[1]||'image/jpeg')}};
@@ -824,12 +829,12 @@ function chip(){const s=document.getElementById('sync');if(!s||!UID)return;const
 window.EMN={chip,
   settingsHTML:()=>`<h3 class="h2">アカウントと同期</h3><p class="mut" style="margin:0 0 8px">データはこの端末で暗号化してから保存しています。ネットにつながっていないときは端末に保存し、つながったときに自動で送ります。</p>
    <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn" data-pwa="sync">今すぐ同期</button><button class="btn" data-pwa="import">Claude版のデータを取り込む（引っ越し）</button><button class="btn ghost" data-pwa="logout">ログアウト（この端末のデータと鍵を消す）</button></div>
-   <p class="mut" style="font-size:12.5px;margin:6px 0 0">${escH(SESSION?.user?.email||'')}　／　未送信 ${pending}件${lastSync?'　／　最後の同期 '+escH(new Date(lastSync).toLocaleString('ja-JP')):''}</p>`};
+   <p class="mut" style="font-size:12.5px;margin:6px 0 0">${escH(SESSION?.email||'')}　／　未送信 ${pending}件${lastSync?'　／　最後の同期 '+escH(new Date(lastSync).toLocaleString('ja-JP')):''}</p>`};
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-pwa]');if(!b)return;const a=b.dataset.pwa,api=window.EMN_API;
   if(a==='sync'){await kick();api?.toast(err?'同期できませんでした：'+err:'同期しました')}
   else if(a==='import'){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.onchange=async()=>{const f=i.files[0];if(!f)return;api?.toast('取り込み中…');try{const o=JSON.parse(await f.text());const n=await api.mergeChanges(o,true);api.toast(`取り込みました（${n}件）`)}catch(e){api?.toast('取り込めませんでした：このアプリの書き出しファイルを選んでください')}};i.click()}
   else if(a==='logout'){if(pending&&!b.dataset.sure){b.dataset.sure='1';b.textContent=`未送信が${pending}件あります。もう一度押すと消します`;return}
-    try{await sb.auth.signOut()}catch(e){}await IDB.clear('docs');await IDB.clear('blobs');await IDB.clear('kv');localStorage.removeItem('emn-uid');location.reload()}});
+    try{await AUTH.signOut()}catch(e){}await IDB.clear('docs');await IDB.clear('blobs');await IDB.clear('kv');localStorage.removeItem('emn-uid');location.reload()}});
 /* ---------- オフライン用（サービスワーカー） ---------- */
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
 })();
