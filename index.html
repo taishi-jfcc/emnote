@@ -963,11 +963,11 @@ function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LK)||'{}');for(
   const old=JSON.parse(localStorage.getItem('emnote-local')||'null');if(old&&!j.projects){for(const p of old.P||[])S.P.set(p.id,p);for(const e of old.E||[])S.E.set(e.id,e)}}catch(e){}}
 function saveLocal(){try{const o={T};for(const c in MAP)o[c]=[...S[MAP[c]].values()];localStorage.setItem(LK,JSON.stringify(o))}catch(e){}}
 const strip=o=>{const c=clone(o);delete c.id;return c};
-async function put(col,o,keep){if(!keep)o.mt=Date.now();S[MAP[col]].set(o.id,o);offSchedule();
+async function put(col,o,keep){if(!keep)o.mt=Date.now();S[MAP[col]].set(o.id,o);offSchedule();if(col==='entries'||col==='samples')olSchedule();
   if(S.mode==='off'){offMark(col,o.id);return}
   if(S.mode!=='db'){saveLocal();return}
   const ref=S.db.collection(col).doc(o.id);try{await ref.set(strip(o))}catch(e){if(e?.code==='unavailable'){await new Promise(r=>setTimeout(r,600+Math.random()*800));await ref.set(strip(o))}else throw e}}
-async function del(col,id){S[MAP[col]].delete(id);offSchedule();if(S.mode==='off'){offMark(col,id,true);return}if(S.mode==='db')await S.db.collection(col).doc(id).delete();else saveLocal()}
+async function del(col,id){S[MAP[col]].delete(id);offSchedule();if(col==='entries'||col==='samples')olSchedule();if(S.mode==='off'){offMark(col,id,true);return}if(S.mode==='db')await S.db.collection(col).doc(id).delete();else saveLocal()}
 let tT=null,tSaving=false,tAgain=false;
 function saveT(){clearTimeout(tT);T.mt=Date.now();offSchedule();tT=setTimeout(async()=>{if(S.mode==='off'){offMark('T');return}if(S.mode!=='db'){saveLocal();return}if(tSaving){tAgain=true;return}tSaving=true;
   try{await S.db.doc('config/templates').set({methods:T.methods,routes:T.routes,sfields:T.sfields,v:T.v||1,mt:T.mt||Date.now(),updatedAt:Date.now()})}catch(e){toast('テンプレートを保存できませんでした')}tSaving=false;if(tAgain){tAgain=false;saveT()}},700)}
@@ -1701,7 +1701,7 @@ function icsEvent(e){if(!e.pdate)return null;const m=gm(e.m),s=S.Sm.get(e.sid),p
   else{ds=`DTSTART;VALUE=DATE:${d(e.pdate)}`;de=`DTEND;VALUE=DATE:${addDay(end,1)}`}
   const desc=[p?.name?'プロジェクト：'+p.name:'',s?.name?'サンプル：'+s.name:'',m.n+(e.title?'：'+e.title:''),rsvOf(e)?'予約表：'+rsvOf(e):'','（EM実験ノートから追加）'].filter(Boolean).join('\n');
   const now=new Date(),st=now.getUTCFullYear()+pad(now.getUTCMonth()+1)+pad(now.getUTCDate())+'T'+pad(now.getUTCHours())+pad(now.getUTCMinutes())+pad(now.getUTCSeconds())+'Z';
-  return ['BEGIN:VEVENT',`UID:${e.id}@emnote`,`DTSTAMP:${st}`,`SEQUENCE:${Math.floor((e.mt||Date.now())/1000)%2000000000}`,ds,de,'SUMMARY:'+icsEsc(eqName(e)),'DESCRIPTION:'+icsEsc(desc),'TRANSP:OPAQUE','END:VEVENT'].map(icsFold).join('\r\n')}
+  return ['BEGIN:VEVENT',`UID:${e.id}@emnote`,`DTSTAMP:${st}`,`SEQUENCE:${Math.floor((e.mt||Date.now())/1000)%2000000000}`,ds,de,'SUMMARY:'+icsEsc(eqName(e)),'DESCRIPTION:'+icsEsc(desc),'TRANSP:TRANSPARENT','X-MICROSOFT-CDO-BUSYSTATUS:FREE','END:VEVENT'].map(icsFold).join('\r\n')}
 function icsDoc(evs){return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//EM jikken note//JA','CALSCALE:GREGORIAN','METHOD:PUBLISH',
   'BEGIN:VTIMEZONE','TZID:Asia/Tokyo','BEGIN:STANDARD','DTSTART:19700101T000000','TZOFFSETFROM:+0900','TZOFFSETTO:+0900','TZNAME:JST','END:STANDARD','END:VTIMEZONE',...evs,'END:VCALENDAR'].join('\r\n')+'\r\n'}
 async function icsSave(list,name){const evs=list.map(icsEvent).filter(Boolean);if(!evs.length){toast('予定日が入っている予定がありません');return}
@@ -1710,7 +1710,40 @@ async function icsSave(list,name){const evs=list.map(icsEvent).filter(Boolean);i
     catch(err){console.warn(err);toast('Outlookで直接開けなかったため、ファイルとして保存します')}}
   if(await saveFile(name,new Blob([icsDoc(evs)],{type:'text/calendar'})))toast(evs.length===1?'ダウンロードした予定ファイルを開くと、Outlookアプリで予定が開きます。「保存して閉じる」で追加されます':`${evs.length}件の予定を書き出しました。Outlookの「インポート」で取り込めます`)}
 function icsAll(pf){const t0=today();const list=[...liveE()].filter(e=>live(e)&&e.plan&&e.pdate&&(e.pend||e.pdate)>=t0&&(!pf||e.pid===pf)).sort((a,b)=>a.pdate.localeCompare(b.pdate));icsSave(list,`EMノート_予定_${t0}.ics`)}
-function addOutlook(e){if(!e.pdate){toast('予定日を入れてください');return}icsSave([e],`${eqName(e).replace(/[\\/:*?"<>|]/g,'_')}_${e.pdate}.ics`)}
+function addOutlook(e){if(!e.pdate){toast('予定日を入れてください');return}if(OL.on&&olAvail()){olSync(true);return}icsSave([e],`${eqName(e).replace(/[\\/:*?"<>|]/g,'_')}_${e.pdate}.ics`)}
+/* ---------- Outlook（classic）と自動同期（デスクトップアプリ・Windowsのみ） ---------- */
+const OL_PS="param([string]$inFile,[string]$outFile)\n$ErrorActionPreference='Stop'\n$r=@{created=0;updated=0;deleted=0;error=''}\nfunction Apply($it,$x){\n  $ch=$false\n  $s=[datetime]::ParseExact($x.start,'yyyy-MM-dd HH:mm',[Globalization.CultureInfo]::InvariantCulture)\n  $e=[datetime]::ParseExact($x.end,'yyyy-MM-dd HH:mm',[Globalization.CultureInfo]::InvariantCulture)\n  if($it.Subject -ne $x.subj){$it.Subject=$x.subj;$ch=$true}\n  if([bool]$it.AllDayEvent -ne [bool]$x.allday){$it.AllDayEvent=[bool]$x.allday;$ch=$true}\n  if($it.Start -ne $s){$it.Start=$s;$ch=$true}\n  if($it.End -ne $e){$it.End=$e;$ch=$true}\n  if($it.BusyStatus -ne 0){$it.BusyStatus=0;$ch=$true}\n  $b=[string]$x.body\n  if(([string]$it.Body).TrimEnd() -ne $b.TrimEnd()){$it.Body=$b;$ch=$true}\n  if($x.allday -and $it.ReminderSet){$it.ReminderSet=$false;$ch=$true}\n  return $ch\n}\ntry{\n  $d=Get-Content -LiteralPath $inFile -Raw -Encoding UTF8 | ConvertFrom-Json\n  try{$ol=[Runtime.InteropServices.Marshal]::GetActiveObject('Outlook.Application')}catch{$ol=New-Object -ComObject Outlook.Application}\n  $cal=$ol.GetNamespace('MAPI').GetDefaultFolder(9)\n  $want=New-Object System.Collections.Hashtable ([StringComparer]::Ordinal);foreach($x in @($d.items)){$want[[string]$x.id]=$x}\n  $keep=New-Object System.Collections.Hashtable ([StringComparer]::Ordinal);foreach($k in @($d.keep)){$keep[[string]$k]=1}\n  $found=New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)\n  $items=$cal.Items;$items.IncludeRecurrences=$false\n  $from=(Get-Date).AddDays(-400).ToString('g')\n  $list=@($items.Restrict(\"[Start] >= '$from'\"))\n  foreach($it in $list){\n    $p=$null;try{$p=$it.UserProperties.Find('EmnoteId')}catch{}\n    if($p -eq $null){continue}\n    $id=[string]$p.Value\n    if($found.ContainsKey($id)){$it.Delete();$r.deleted+=1;continue}\n    if($want.ContainsKey($id)){$found[$id]=1;if(Apply $it $want[$id]){$it.Save();$r.updated+=1}}\n    elseif(-not $keep.ContainsKey($id)){$it.Delete();$r.deleted+=1}\n  }\n  foreach($id in @($want.Keys)){\n    if(-not $found.ContainsKey($id)){\n      $it=$cal.Items.Add(1)\n      $pp=$it.UserProperties.Add('EmnoteId',1,$true);$pp.Value=$id\n      [void](Apply $it $want[$id]);$it.Save();$r.created+=1\n    }\n  }\n}catch{$r.error=$_.Exception.Message}\n($r | ConvertTo-Json -Compress) | Out-File -LiteralPath $outFile -Encoding UTF8\n";
+const OL={on:false,timer:null,busy:false,again:false,last:null};
+try{OL.on=localStorage.getItem('emnote-olsync')==='1';OL.last=JSON.parse(localStorage.getItem('emnote-olsync-last')||'null')}catch(e){}
+const olAvail=()=>!!(DK.inApp&&DK.fa==='granted'&&DK.api?.childProcess&&DK.api?.fs&&DK.os==='win32');
+function olDesc(e){const m=gm(e.m),s=S.Sm.get(e.sid),p=S.P.get(e.pid);return [p?.name?'プロジェクト：'+p.name:'',s?.name?'サンプル：'+s.name:'',m.n+(e.title?'：'+e.title:''),rsvOf(e)?'予約表：'+rsvOf(e):'','（EM実験ノートから自動で入れた予定です。アプリ側で変更・削除すると、こちらにも反映されます）'].filter(Boolean).join('\r\n')}
+function olData(){const items=[],keep=[];const addDay=(x,n)=>{const t=new Date(x+'T00:00:00');t.setDate(t.getDate()+n);return t.getFullYear()+'-'+pad(t.getMonth()+1)+'-'+pad(t.getDate())};
+  for(const e of liveE()){if(!live(e))continue;const sdone=!!S.Sm.get(e.sid)?.done;
+    if(!e.plan||!e.pdate||sdone){keep.push(e.id);continue}
+    const end=e.pend&&e.pend>e.pdate?e.pend:e.pdate;const timed=isMeetE(e)&&e.ptime;
+    let start,fin;if(timed){const [h,mi]=e.ptime.split(':').map(Number);const et=e.petime&&e.petime>e.ptime?e.petime:pad(Math.min(h+1,23))+':'+pad(mi);start=`${e.pdate} ${pad(h)}:${pad(mi)}`;fin=`${end} ${et}`}
+    else{start=`${e.pdate} 00:00`;fin=`${addDay(end,1)} 00:00`}
+    items.push({id:e.id,subj:eqName(e),allday:!timed,start,end:fin,body:olDesc(e)})}
+  return {items,keep}}
+function olSchedule(){if(!OL.on||!olAvail()||!S.ready||S.mode==='off')return;clearTimeout(OL.timer);OL.timer=setTimeout(()=>olSync(),8000)}
+async function olSync(manual){if(!olAvail()){if(manual)toast('この機能はWindowsのClaudeデスクトップアプリで、フォルダを開く・保存する許可があるときに使えます');return}
+  if(OL.busy){OL.again=true;return}OL.busy=true;if(manual)toast('Outlookと同期しています…');
+  try{const fs=DK.api.fs,dir=(await DK.api.os.tmpdir())+'\\emnote-outlook';await fs.mkdir(dir,{recursive:true});
+    const ps=dir+'\\olsync.ps1',inF=dir+'\\in.json',outF=dir+'\\out.json';
+    await fs.writeFile(ps,OL_PS,'utf8');await fs.writeFile(inF,JSON.stringify(olData()),'utf8');try{await fs.rm(outF,{force:true})}catch(e){}
+    const r=await DK.api.childProcess.exec(`powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${ps}" "${inF}" "${outF}"`,{timeout:180000});
+    let res=null;try{res=JSON.parse((await fs.readFile(outF,'utf8')).replace(/^\uFEFF/,''))}catch(e){res={error:(r.stderr||r.stdout||'結果を読み込めませんでした').slice(0,200)}}
+    res.at=Date.now();OL.last=res;try{localStorage.setItem('emnote-olsync-last',JSON.stringify(res))}catch(e){}
+    if(res.error)toast('Outlookと同期できませんでした：'+String(res.error).slice(0,120));
+    else if(manual||res.created||res.updated||res.deleted)toast(`Outlookに反映しました（追加 ${res.created}・変更 ${res.updated}・削除 ${res.deleted}）`)}
+  catch(err){toast('Outlookと同期できませんでした：'+String(err?.message||err).slice(0,120))}
+  finally{OL.busy=false;if(st.view==='tpl')renderTpl();if(OL.again){OL.again=false;olSchedule()}}}
+function olSec(){if(!DK.inApp||window.EMN_PWA)return '';const l=OL.last;
+  return `<h3 class="h2">Outlook（classic）と自動同期</h3><p class="mut" style="margin:0 0 8px">予定の工程と打ち合わせを、PCのOutlook（classic）の予定表に<b>空き時間</b>として自動で入れます。アプリで予定日を変えたり、削除したりすると、Outlook側も変わります。実施済みにした予定は、Outlookにそのまま残ります。スマホで変えた分も、このアプリを開いているPCで反映されます。</p>
+   ${olAvail()?`<label class="row" style="gap:8px;margin:4px 0 8px"><input type="checkbox" id="olon" ${OL.on?'checked':''} style="width:20px;height:20px">Outlook（classic）と自動で同期する</label>
+   <div class="row" style="gap:8px"><button class="btn" data-act="olsync">今すぐ同期</button><span class="mut" style="font-size:12.5px">${l?`最後の同期：${esc(fmtDT(l.at))}${l.error?` ／ エラー：${esc(String(l.error).slice(0,80))}`:` ／ 追加 ${l.created}・変更 ${l.updated}・削除 ${l.deleted}`}`:'まだ同期していません'}</span></div>
+   <p class="mut" style="font-size:12.5px;margin:6px 0 0">アプリが入れた予定だけを扱い、もともとOutlookにある予定には触りません。新しいOutlookでは使えません（classicのみ）。</p>`
+   :`<p class="mut">WindowsのClaudeデスクトップアプリで、上の「フォルダを開く・保存することを許可する」を済ませると使えます。</p>`}`}
 const canOpenFile=()=>!!(DK.inApp&&DK.api?.shell);
 async function openRsv(e){const p=rsvOf(e);if(!p){toast('この装置の予約表が登録されていません。設定 → 装置ごとの設定で登録できます');return}
   if(canOpenFile()||/^https?:\/\//i.test(p)){openPath(p,true);return}
@@ -2244,6 +2277,7 @@ async function onClick(ev){
   else if(a==='rsvopen'){const x=t.dataset.id?S.E.get(t.dataset.id):e;if(x)openRsv(x)}
   else if(a==='icsone'){const x=t.dataset.id?S.E.get(t.dataset.id):e;if(x)addOutlook(x)}
   else if(a==='icsall'){icsAll(st.tpf)}
+  else if(a==='olsync'){olSync(true)}
   else if(a==='pathclr'&&e){e.path='';renderPage();touch()}
   else if(a==='memofull'&&e){openMemoFull()}
   else if(a==='meetadd'){if(st.cur)await closeStep();meetDialog(t.dataset.mid||'')}
@@ -2331,7 +2365,7 @@ async function onClick(ev){
 let sampT=null,subT=null;
 /* ---------- 元に戻す／やり直す ---------- */
 const US=[],RS=[];
-const NOUNDO=new Set(['rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
+const NOUNDO=new Set(['olsync','rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
 const cmpCur=()=>st.cur?JSON.stringify({...st.cur,updatedAt:0}):null;
 const snapAll=()=>({cid:st.cur?.id||null,c:cmpCur(),T:JSON.stringify(T)});
 function pushU(x){US.push(x);if(US.length>60)US.shift();RS.length=0;updUB()}
@@ -2358,6 +2392,7 @@ document.addEventListener('input',ev=>{
   const t=ev.target;
   if(t.classList?.contains('rted')){syncMemo(t);return}
   if(t.id==='sq'){st.q=t.value;renderSide();return}
+  if(t.id==='olon'){OL.on=t.checked;try{localStorage.setItem('emnote-olsync',t.checked?'1':'0')}catch(e){}if(t.checked)olSync(true);return}
   if(t.id==='offon'){OFF.on=t.checked;try{localStorage.setItem('emnote-offon',t.checked?'1':'0')}catch(e){}if(t.checked)offWrite(true);return}
   if(t.id==='offdir'){OFF.dir=t.value.trim().replace(/[\\/]+$/,'');try{localStorage.setItem('emnote-offdir',OFF.dir)}catch(e){}return}
   if(t.id==='notifck'){try{t.checked?localStorage.removeItem('emnote-notif-off'):localStorage.setItem('emnote-notif-off','1')}catch(e){}return}
@@ -2498,7 +2533,7 @@ async function setupDesktop(){
   if(!dk)return;DK.api=dk;
   if(dk.window){
     DK.inApp=true;DK.state='app';document.documentElement.classList.add('desk');
-    try{if(await dk.os.platform()==='darwin')document.documentElement.classList.add('mac')}catch(e){}
+    try{DK.os=await dk.os.platform();if(DK.os==='darwin')document.documentElement.classList.add('mac')}catch(e){}
     dk.app?.dock?.setIcon(drawIcon()).catch(()=>{});
     const opts={titleBarStyle:'hiddenInset',trafficLightPosition:{x:18,y:16},dragHeight:8,minWidth:880,minHeight:560};
     try{const g=await dk.window.getOptions();const ap=g.applied||{};if(Object.keys(opts).some(k=>JSON.stringify(ap[k])!==JSON.stringify(opts[k])))await dk.window.setOptions(opts)}catch(e){}
@@ -2510,6 +2545,7 @@ async function setupDesktop(){
     try{DK.notif=await dk.permissions.state('notifications')}catch(e){}
     try{DK.fa=await dk.permissions.state('full-access')}catch(e){}
     updateBadge();maybeNotify();
+    if(OL.on&&DK.fa==='granted'){const go2=()=>S.ready?olSchedule():setTimeout(go2,1500);setTimeout(go2,5000)}
     if(OFF.on&&DK.fa==='granted'){const go=()=>S.ready?offWrite():setTimeout(go,1500);setTimeout(go,4000)}
   }else if(dk.install){
     try{DK.state=await dk.install.state()}catch(e){}
@@ -2553,7 +2589,7 @@ function appEd(){
   :DK.state==='available'?`<p>このノートを、専用のウィンドウとアイコンを持つデスクトップアプリとして入れられます（データは今と同じものを使います）。</p><button class="btn pri" data-act="install">デスクトップアプリとして入れる</button>`
   :DK.state==='installed'?`<p>このコンピュータにはインストール済みです。</p>${DK.api?.install?.open?'<button class="btn pri" data-act="install">アプリで開く</button>':''}`
   :`<p>デスクトップアプリとして使うには、Claude のデスクトップアプリ（Mac／Windows）でこのページを開き、上部の「アプリとして入れる」ボタン、またはアーティファクトのメニューの「Install as app」から入れてください。入れたあとはDockやスタートメニューから直接起動できます。</p>`}
-  ${S.mode==='off'?'':offSec()}
+  ${S.mode==='off'?'':offSec()}${S.mode==='off'?'':olSec()}
   <h3 class="h2">キーボードショートカット</h3><div>${shortcuts.map(([k,l])=>`<div class="trr2" style="grid-template-columns:140px 1fr"><kbd style="font:600 13px Inter,system-ui">${esc(k)}</kbd><span>${esc(l)}</span></div>`).join('')}</div>`;
 }
 
@@ -2571,7 +2607,7 @@ async function boot(){
   const ok=k=>{if(!need.has(k))return;need.delete(k);if(!need.size){clearTimeout(timer);setSync();migrate().then(()=>{S.ready=true;render()})}};
   const timer=setTimeout(()=>{$('#sync').innerHTML='<i></i>応答待ち…';if(!S.ready){S.ready=true;render()}},10000);
   const fail=k=>()=>{toast('一部のデータを読み込めませんでした');ok(k)};
-  const col=(c,k,q)=>q.onSnapshot(s=>{S[MAP[c]]=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}]));if(!s.metadata.fromCache)ok(k);if(S.ready&&!s.metadata.hasPendingWrites)offSchedule();rerender()},fail(k));
+  const col=(c,k,q)=>q.onSnapshot(s=>{S[MAP[c]]=new Map(s.docs.map(d=>[d.id,{...d.data(),id:d.id}]));if(!s.metadata.fromCache)ok(k);if(S.ready&&!s.metadata.hasPendingWrites){offSchedule();if(c==='entries'||c==='samples')olSchedule()}rerender()},fail(k));
   col('projects','p',db.collection('projects'));
   col('samples','s',db.collection('samples').limit(1000));
   col('todos','d',db.collection('todos').limit(1000));
