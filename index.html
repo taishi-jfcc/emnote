@@ -706,6 +706,13 @@ html .offbar-unused{position:fixed;left:50%;transform:translateX(-50%);bottom:14
 .vwsel{max-width:280px;padding:5px 8px;font-size:13px}
 </style>
 
+<style>
+.flow.reord{flex-wrap:wrap;row-gap:8px;background:color-mix(in srgb,var(--pc) 6%,var(--paper));border:1px dashed color-mix(in srgb,var(--pc) 45%,var(--line));border-radius:12px;padding:10px}
+.fs.ro{display:inline-flex;align-items:center;gap:4px;cursor:grab;padding:4px 4px}.fs.ro .ron{display:grid;text-align:left;padding:0 4px}
+.fs.ro .rob{border:0;background:rgba(0,0,0,.08);border-radius:6px;width:26px;height:26px;cursor:pointer;color:inherit;font-size:11px}.fs.ro .rob:disabled{opacity:.25;cursor:default}
+.fs.ro.drg{opacity:.4}.fs.ro.dov{outline:2px solid var(--pc);outline-offset:2px}
+</style>
+
 <script src="firebase.js?v=13.4.0"></script>
 <script>window.EMN_CFG={"apiKey": "AIzaSyCTly7Z0AkCgU9KBG0IYCaIJq-Sit0FsS4", "authDomain": "emnote-9fecf.firebaseapp.com", "projectId": "emnote-9fecf"};</script>
 <script id="emn-pwa">
@@ -1130,7 +1137,10 @@ const live=e=>!e.deleted&&pOK(e.pid)&&!(e.sid&&S.Sm.get(e.sid)?.deleted);
 const trash=pid=>[...S.Sm.values()].filter(s=>s.pid===pid&&s.deleted).sort((a,b)=>b.deleted-a.deleted);
 const samples=pid=>[...S.Sm.values()].filter(s=>s.pid===pid&&!s.deleted).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
 const isAna=e=>gm(e.m).g==='ana';
-const stepsOf=sid=>[...liveE()].filter(e=>e.sid===sid).sort((a,b)=>(isAna(a)?1:0)-(isAna(b)?1:0)||(a.plan?1:0)-(b.plan?1:0)||(a.plan?(a.createdAt||0)-(b.createdAt||0):((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''))));
+const stepsDef=sid=>[...liveE()].filter(e=>e.sid===sid).sort((a,b)=>(isAna(a)?1:0)-(isAna(b)?1:0)||(a.plan?1:0)-(b.plan?1:0)||(a.plan?(a.createdAt||0)-(b.createdAt||0):((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||''))));
+/* 手で並べ替えた順（サンプルに保存）。並べ替えたものはその順、新しく足した工程はいつもの位置に入る */
+const stepsOf=sid=>{const base=stepsDef(sid),ord=S.Sm.get(sid)?.stepOrd;if(!ord?.length)return base;const pos=new Map(ord.map((id,i)=>[id,i]));
+  const slots=[],fixed=[];base.forEach((e,i)=>{if(pos.has(e.id)){slots.push(i);fixed.push(e)}});fixed.sort((a,b)=>pos.get(a.id)-pos.get(b.id));const out=base.slice();slots.forEach((i,j)=>out[i]=fixed[j]);return out};
 const meets=pid=>[...liveE()].filter(e=>e.pid===pid&&gm(e.m).g==='meet').sort((a,b)=>(b.plan?1:0)-(a.plan?1:0)||(a.plan?(a.pdate||'9999').localeCompare(b.pdate||'9999'):0)||((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||'')));
 function missing(e){
   if(e.plan)return[];const m=gm(e.m),r=[];
@@ -1241,7 +1251,7 @@ function renderSide(){
   {const l=$('#side .sidel');if(l)l.scrollTop=sl}
   if(foc){const i=$('#sq');i.focus();i.setSelectionRange(i.value.length,i.value.length)}
 }
-function flowHTML(es,clickable){return es.map((e,i)=>{const m=gm(e.m);return `${i?'<span class="arr">→</span>':''}<${clickable?'button':'span'} class="fs g-${m.g} ${e.plan?'plan':''} ${missing(e).length?'mi':''}" ${clickable?`data-act="goto" data-id="${esc(e.id)}"`:''}>${esc(fullName(e))}<small>${e.plan?esc(whenText(e)):esc(recDates(e).length>1?fmtD(recDates(e)[0])+'〜'+recDates(e).slice(-1)[0].slice(8):fmtD(e.date))}</small></${clickable?'button':'span'}>`}).join('')}
+function flowHTML(es,clickable,reord){return es.map((e,i)=>{const m=gm(e.m);if(reord)return `${i?'<span class="arr">→</span>':''}<span class="fs g-${m.g} ${e.plan?'plan':''} ro" draggable="true" data-roid="${esc(e.id)}"><button class="rob" data-act="stmv" data-id="${esc(e.id)}" data-d="-1" ${i?'':'disabled'} aria-label="前へ">◀</button><span class="ron">${esc(fullName(e))}<small>${e.plan?esc(whenText(e)):esc(fmtD(e.date))}</small></span><button class="rob" data-act="stmv" data-id="${esc(e.id)}" data-d="1" ${i<es.length-1?'':'disabled'} aria-label="後ろへ">▶</button></span>`;return `${i?'<span class="arr">→</span>':''}<${clickable?'button':'span'} class="fs g-${m.g} ${e.plan?'plan':''} ${missing(e).length?'mi':''}" ${clickable?`data-act="goto" data-id="${esc(e.id)}"`:''}>${esc(fullName(e))}<small>${e.plan?esc(whenText(e)):esc(recDates(e).length>1?fmtD(recDates(e)[0])+'〜'+recDates(e).slice(-1)[0].slice(8):fmtD(e.date))}</small></${clickable?'button':'span'}>`}).join('')}
 function renderPage(){
   const pg=$('#page'),p=proj();if(!pg||!p)return;
   if(st.sid==='meet'){st.sid=null}
@@ -1254,7 +1264,8 @@ function renderPage(){
    <span class="row tb2"><button class="btn sm" data-act="sdone">${s.done?'進行中に戻す':'✓ 完了にする'}</button><button class="btn sm" data-act="scopy" title="工程と条件をコピーして新しいサンプルを作ります">同じ工程で新サンプル</button><button class="btn sm" data-act="exp" title="Word・PDFなどに出力">⤓ 出力</button><button class="btn sm ghost dan" data-act="dels" aria-label="サンプルを削除">削除</button></span></div>
   ${T.sfields.length?`<div class="meta">${T.sfields.map(f=>`<div class="fd"><label for="sf-${esc(f.k)}">${esc(f.l)}</label><input class="in" id="sf-${esc(f.k)}" data-s="${esc(f.k)}" value="${esc(sv(s,f.k))}" placeholder="${esc(f.ph||'')}"></div>`).join('')}</div>`:'<div style="height:14px"></div>'}<div class="fd sfold"><label for="sf-folder">サンプルのデータフォルダ</label><div class="row" style="flex-wrap:nowrap;gap:6px"><input class="in" id="sf-folder" data-s="folder" value="${esc(sv(s,'folder'))}" placeholder="例：D:\\Data\\Ni基合金\\S-01　（各記録の保存先の候補にもなります）" spellcheck="false"><button class="btn sm" data-act="openpathsf">📂 開く</button><button class="btn sm ghost" data-act="copypathsf">コピー</button></div></div>
   <div class="row" style="margin:-2px 0 14px"><button class="btn sm ghost" data-act="sfedit">⚙ サンプルの項目を編集</button></div>
-  <div class="flow" aria-label="工程の流れ">${flowHTML(es,true)}${es.length?'<span class="arr">→</span>':''}<button class="fs add" data-act="toadd">＋ 工程</button></div>
+  ${st.reord===s.id?`<div class="flow reord" aria-label="工程の順番を変える">${flowHTML(es,false,true)}</div><div class="row" style="margin:-6px 0 14px;gap:8px"><span class="mut" style="font-size:12.5px">◀ ▶ か、ドラッグで順番を変えられます。</span>${s.stepOrd?.length?'<button class="btn sm ghost" data-act="stord0">日付順に戻す</button>':''}<button class="btn sm pri" data-act="stro" data-on="0">完了</button></div>`
+   :`<div class="flow" aria-label="工程の流れ">${flowHTML(es,true)}${es.length?'<span class="arr">→</span>':''}<button class="fs add" data-act="toadd">＋ 工程</button>${es.length>1?'<button class="fs add" data-act="stro" data-on="1" title="工程の順番を入れ替える">⇅ 順番</button>':''}</div>`}
   <div id="steps">${es.map(e=>stepHTML(e)).join('')||'<div class="empty">まだ工程がありません。下のボタンで加工や観察を追加するか、工程セットで予定をまとめて入れます。</div>'}</div>
   ${addBox(true)}`;
   if(st.cur)updMiss();fitPath();updUB();
@@ -1357,6 +1368,14 @@ async function setDue(kind,id,i,d){try{
   else if(kind==='td'){const t=S.Td.get(id);if(t)await put('todos',{...t,due:d})}
   else if(kind==='etd'){const e=S.E.get(id);if(e&&e.todo?.[i]){const c=clone(e);c.todo[i].due=d;c.updatedAt=Date.now();await put('entries',c)}}
   st.calD=d;render();toast(`${d.slice(5).replace('-','/')} に入れました`,{label:'元に戻す',fn:()=>setDue(kind,id,i,'')})}catch(err){toast('保存できませんでした')}}
+let dragRo=null;
+async function setStepOrd(sm,ids){const prev=sm.stepOrd?[...sm.stepOrd]:null;const c={...sm};if(ids)c.stepOrd=ids;else delete c.stepOrd;await put('samples',c);renderPage();renderSide();
+  toast(ids?'工程の順番を変えました':'日付順に戻しました',{label:'元に戻す',fn:async()=>{const cur=S.Sm.get(sm.id);if(!cur)return;const d={...cur};if(prev)d.stepOrd=prev;else delete d.stepOrd;await put('samples',d);renderPage();renderSide()}})}
+document.addEventListener('dragstart',ev=>{const c=ev.target.closest?.('[data-roid]');if(!c)return;dragRo=c.dataset.roid;ev.dataTransfer.effectAllowed='move';try{ev.dataTransfer.setData('text/plain','ro')}catch(e){}c.classList.add('drg')});
+document.addEventListener('dragover',ev=>{if(!dragRo)return;const c=ev.target.closest?.('[data-roid]');if(!c)return;ev.preventDefault();document.querySelectorAll('[data-roid].dov').forEach(x=>x!==c&&x.classList.remove('dov'));c.classList.add('dov')});
+document.addEventListener('drop',async ev=>{if(!dragRo)return;const c=ev.target.closest?.('[data-roid]');const from=dragRo;dragRo=null;document.querySelectorAll('[data-roid]').forEach(x=>x.classList.remove('dov','drg'));if(!c||c.dataset.roid===from)return;ev.preventDefault();
+  const sm=S.Sm.get(st.sid);if(!sm)return;const ids=stepsOf(sm.id).map(x=>x.id);const i=ids.indexOf(from),j=ids.indexOf(c.dataset.roid);if(i<0||j<0)return;ids.splice(i,1);ids.splice(j,0,from);await setStepOrd(sm,ids)});
+document.addEventListener('dragend',()=>{if(dragRo){dragRo=null;document.querySelectorAll('[data-roid]').forEach(x=>x.classList.remove('dov','drg'))}});
 let dragDue=null;
 document.addEventListener('dragstart',ev=>{const w=ev.target.closest?.('.dragw');if(!w)return;dragDue={k:w.dataset.dk,id:w.dataset.id,i:+(w.dataset.i||0)};ev.dataTransfer.effectAllowed='move';try{ev.dataTransfer.setData('text/plain','due')}catch(e){}w.classList.add('drg');document.querySelector('.cal')?.classList.add('dropping')});
 document.addEventListener('dragend',ev=>{dragDue=null;document.querySelectorAll('.dragw.drg').forEach(x=>x.classList.remove('drg'));document.querySelector('.cal')?.classList.remove('dropping');document.querySelectorAll('.cd.dov').forEach(x=>x.classList.remove('dov'))});
@@ -2274,6 +2293,9 @@ async function onClick(ev){
   if(a==='tab'){st.back=null;const id=t.dataset.id;if(st.view==='note'&&st.pid===id){projDialog(S.P.get(id));return}if(st.cur)await closeStep();st.view='note';st.pid=id;st.sid=null;st.q='';st.mobSide=true;remember();$('#app').innerHTML='';render()}
   else if(a==='addp')projDialog(null);
   else if(a==='navback')navGo(-1);
+  else if(a==='stro'){if(t.dataset.on==='1'&&st.cur)await closeStep();st.reord=t.dataset.on==='1'?st.sid:null;renderPage()}
+  else if(a==='stmv'){const sm=S.Sm.get(st.sid);if(!sm)return;const ids=stepsOf(sm.id).map(x=>x.id);const i=ids.indexOf(t.dataset.id),j=i+(+t.dataset.d);if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];await setStepOrd(sm,ids)}
+  else if(a==='stord0'){const sm=S.Sm.get(st.sid);if(!sm)return;await setStepOrd(sm,null)}
   else if(a==='mcm'){const t0=today();const cm=st.mcM||t0.slice(0,7);const [y,mo]=cm.split('-').map(Number);const d=new Date(y,mo-1+(+t.dataset.n),1);st.mcM=d.getFullYear()+'-'+pad(d.getMonth()+1);renderSide()}
   else if(a==='mcd'){const d=t.dataset.d;if(st.cur)await closeStep();st.back=null;st.view='todo';st.tmode='cal';st.tpf='';st.calM=d.slice(0,7);st.calD=d;remember();render();topScroll()}
   else if(a==='ptab'){openPT(document.getElementById(t.dataset.for))}
@@ -2455,7 +2477,7 @@ async function onClick(ev){
 let sampT=null,subT=null;
 /* ---------- 元に戻す／やり直す ---------- */
 const US=[],RS=[];
-const NOUNDO=new Set(['secx','secgo','secall','mcm','mcd','olsync','rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
+const NOUNDO=new Set(['stro','secx','secgo','secall','mcm','mcd','olsync','rsvopen','icsone','icsall','exportall','figadd','figedit','offexp','offmenu','offnow','offimp','offdl','offopen','ptab','undj','pmenu','tscr','parch','navback','navfwd','meetadd','memofull','memoclose','exp','pathsetx','openpathsf','copypathsf','undo','redo','pal','tab','todo','tpl','side','back','phome','goe','goto','edit','close','tsel','tback','tisel','goback','sggo','jump','md','copypath','copypathid','openpath','openpathid','install','notifreq','notifmng','fareq','tpf','tmode','cmon','cday','crec','msgo','gop','addp','adds','psett','editp','dele','dels','sdel','srest','spurge','trest','tpurge','tempty','tdone','tddone','tdundo','etdundo','planundo','pdone','msdone','msedit','msadd','tddel','mic','fedit','qadd','qsub','qcol','cfsave','move','dup','new','route','pmove','mdel','tadd','radd']);
 const cmpCur=()=>st.cur?JSON.stringify({...st.cur,updatedAt:0}):null;
 const snapAll=()=>({cid:st.cur?.id||null,c:cmpCur(),T:JSON.stringify(T)});
 function pushU(x){US.push(x);if(US.length>60)US.shift();RS.length=0;updUB()}
