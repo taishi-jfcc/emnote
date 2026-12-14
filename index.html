@@ -713,6 +713,13 @@ html .offbar-unused{position:fixed;left:50%;transform:translateX(-50%);bottom:14
 .fs.ro.drg{opacity:.4}.fs.ro.dov{outline:2px solid var(--pc);outline-offset:2px}
 </style>
 
+<style>
+.cd.hol .dn2{color:var(--warn)}.cd.tod.hol .dn2{color:#fff}
+.cd{position:relative}.hnm{position:absolute;top:7px;right:6px;left:30px;text-align:right;font-size:10px;line-height:1.2;color:var(--warn);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.holb{font-size:12px;font-weight:600;color:var(--warn);background:color-mix(in srgb,var(--warn) 10%,transparent);border-radius:999px;padding:2px 8px;vertical-align:middle}
+.mcd.hol span{color:var(--warn)}.mcd.sat span{color:var(--obs)}.mcd.td span{color:#fff}
+</style>
+
 <script src="firebase.js?v=13.4.0"></script>
 <script>window.EMN_CFG={"apiKey": "AIzaSyCTly7Z0AkCgU9KBG0IYCaIJq-Sit0FsS4", "authDomain": "emnote-9fecf.firebaseapp.com", "projectId": "emnote-9fecf"};</script>
 <script id="emn-pwa">
@@ -1226,12 +1233,31 @@ document.addEventListener('click',ev=>{if(ev.target.closest('[data-pm]'))setTime
 const nextPlan=sid=>stepsOf(sid).find(e=>e.plan);
 function sideItem(s){const es=stepsOf(s.id),mi=es.filter(e=>missing(e).length).length,np=es.find(e=>e.plan);
   const sub=sv(s,T.sfields[0]?.k);return `<div class="sit"><button class="si" data-act="side" data-id="${esc(s.id)}" aria-current="${st.sid===s.id}"><b>${esc(s.name)}</b>${sub?`<span class="mut">${esc(sub)}</span>`:''}<span class="dots">${es.map(e=>`<i class="g-${gm(e.m).g}" style="background:var(--gc);opacity:${e.plan?.3:1}" title="${esc(gm(e.m).n)}"></i>`).join('')}</span><span class="row" style="gap:6px">${np?`<span class="nx">次：${esc(gm(np.m).n)}${np.pdate?' '+esc(fmtD(np.pdate)):''}</span>`:''}${mi?`<span class="badge">未記入 ${mi}</span>`:''}</span></button><button class="sx" data-act="sdel" data-id="${esc(s.id)}" aria-label="${esc(s.name)} を削除" title="削除（ゴミ箱へ）">×</button></div>`}
+/* ---------- 日本の祝日（2020年以降の祝日法で計算。振替休日・国民の休日を含む） ---------- */
+const HOLC=new Map();
+function jpHolidays(y){if(HOLC.has(y))return HOLC.get(y);const h=new Map();const k=(m,d)=>`${y}-${pad(m)}-${pad(d)}`;
+  const nthMon=(m,n)=>{const f=new Date(y,m-1,1).getDay();return 1+((8-f)%7)+(n-1)*7};
+  const add=(m,d,n)=>h.set(k(m,d),n);
+  add(1,1,'元日');add(1,nthMon(1,2),'成人の日');add(2,11,'建国記念の日');if(y>=2020)add(2,23,'天皇誕生日');
+  add(3,Math.floor(20.8431+0.242194*(y-1980)-Math.floor((y-1980)/4)),'春分の日');
+  add(4,29,'昭和の日');add(5,3,'憲法記念日');add(5,4,'みどりの日');add(5,5,'こどもの日');
+  if(y===2020){add(7,23,'海の日');add(7,24,'スポーツの日');add(8,10,'山の日')}
+  else if(y===2021){add(7,22,'海の日');add(7,23,'スポーツの日');add(8,8,'山の日')}
+  else{add(7,nthMon(7,3),'海の日');add(8,11,'山の日');add(10,nthMon(10,2),'スポーツの日')}
+  add(9,nthMon(9,3),'敬老の日');add(9,Math.floor(23.2488+0.242194*(y-1980)-Math.floor((y-1980)/4)),'秋分の日');
+  add(11,3,'文化の日');add(11,23,'勤労感謝の日');
+  /* 国民の休日（祝日に挟まれた平日） */
+  for(const d of [...h.keys()]){const n2=addDays(d,2);if(h.has(n2)){const mid=addDays(d,1);if(!h.has(mid)&&new Date(mid+'T00:00:00').getDay()!==0)h.set(mid,'国民の休日')}}
+  /* 振替休日（日曜の祝日の後の最初の平日） */
+  for(const d of [...h.keys()].sort()){if(new Date(d+'T00:00:00').getDay()===0){let x=addDays(d,1);while(h.has(x))x=addDays(x,1);if(x.slice(0,4)===String(y))h.set(x,'振替休日')}}
+  HOLC.set(y,h);return h}
+const holName=ds=>jpHolidays(+ds.slice(0,4)).get(ds)||'';
 function miniCal(){if(innerWidth<760)return '';const t0=today();const cm=st.mcM||t0.slice(0,7);const [y,mo]=cm.split('-').map(Number);
   const first=new Date(y,mo-1,1),start=new Date(y,mo-1,1-first.getDay());const ds0=start.getFullYear()+'-'+pad(start.getMonth()+1)+'-'+pad(start.getDate());
   const EV=calEvents(openItems(),'').filter(o=>o.c!=='rec');const by=new Map();
   for(const o of EV){const pid=o.e?.pid||o.ms?.pid||(o.it?itemPid(o.it):'');const col=S.P.get(pid)?.color||'#888';for(let d=o.s;d<=o.e2;d=addDays(d,1)){if(!by.has(d))by.set(d,[]);by.get(d).push({t:o.t,col})}}
   let cells='';for(let i=0;i<42;i++){const d=addDays(ds0,i);const l=by.get(d)||[];const out=d.slice(0,7)!==cm;
-    cells+=`<button class="mcd${out?' out':''}${d===t0?' td':''}${l.length?' has':''}" data-act="mcd" data-d="${d}" title="${esc(d.slice(5).replace('-','/')+(l.length?'\n'+l.map(x=>x.t).join('\n'):''))}"><span>${+d.slice(8)}</span><i>${l.slice(0,3).map(x=>`<b style="background:${esc(x.col)}"></b>`).join('')}</i></button>`}
+    const hn=holName(d),wd=new Date(d+'T00:00:00').getDay();cells+=`<button class="mcd${out?' out':''}${d===t0?' td':''}${l.length?' has':''}${hn||wd===0?' hol':wd===6?' sat':''}" data-act="mcd" data-d="${d}" title="${esc(d.slice(5).replace('-','/')+(hn?' '+hn:'')+(l.length?'\n'+l.map(x=>x.t).join('\n'):''))}"><span>${+d.slice(8)}</span><i>${l.slice(0,3).map(x=>`<b style="background:${esc(x.col)}"></b>`).join('')}</i></button>`}
   return `<div class="mcal" aria-label="全体のカレンダー"><div class="mch"><button class="nb" data-act="mcm" data-n="-1" aria-label="前の月">‹</button><b>${y}年${mo}月</b><button class="nb" data-act="mcm" data-n="1" aria-label="次の月">›</button></div><div class="mcg">${['日','月','火','水','木','金','土'].map(w=>`<span class="mcw">${w}</span>`).join('')}${cells}</div></div>`}
 function renderSide(){
   const p=proj();if(!p)return;const q=st.q.toLowerCase();
@@ -1394,7 +1420,7 @@ function calHTML(its,pf){
     const L=Math.min(lanes.length,4);
     const cells=days.map((ds,i)=>{const d=new Date(ds+'T00:00');const singles=EV.filter(o=>o.s===o.e2&&o.s===ds).sort((a,b)=>(a.rec?1:0)-(b.rec?1:0));const hidden=multi.filter(b=>b.lane>=4&&b.ci<=i&&i<b.ci+b.span).length;const all=singles.length+hidden;
       const late=ds<t0&&EV.some(o=>(o.it||o.grp?.some(x=>x.it))&&o.s<=ds&&o.e2>=ds&&o.c!=='rec');
-      return `<button class="cd ${d.getMonth()!==m-1?'oth':''} ${ds===t0?'tod':''} ${ds===sel?'sel':''} ${late?'late':''} w${d.getDay()}" data-act="cday" data-d="${ds}" aria-label="${d.getMonth()+1}月${d.getDate()}日"><span class="dn2">${d.getDate()}</span><span class="lsp" style="height:${L*20}px"></span>${singles.slice(0,3).map(o=>chip(o,'ce')).join('')}${all>3?`<span class="more">+${all-Math.min(3,singles.length)}</span>`:''}<span class="dots2">${singles.slice(0,5).map(o=>`<i class="${o.c} ${o.g?'g-'+o.g:''}" ${o.col?`style="--gc:${esc(o.col)}"`:''}></i>`).join('')}</span></button>`}).join('');
+      const hn=holName(ds);return `<button class="cd ${d.getMonth()!==m-1?'oth':''} ${ds===t0?'tod':''} ${ds===sel?'sel':''} ${late?'late':''} w${d.getDay()} ${hn?'hol':''}" data-act="cday" data-d="${ds}" aria-label="${d.getMonth()+1}月${d.getDate()}日${hn?' '+hn:''}" ${hn?`title="${esc(hn)}"`:''}><span class="dn2">${d.getDate()}</span>${hn?`<span class="hnm">${esc(hn)}</span>`:''}<span class="lsp" style="height:${L*20}px"></span>${singles.slice(0,3).map(o=>chip(o,'ce')).join('')}${all>3?`<span class="more">+${all-Math.min(3,singles.length)}</span>`:''}<span class="dots2">${singles.slice(0,5).map(o=>`<i class="${o.c} ${o.g?'g-'+o.g:''}" ${o.col?`style="--gc:${esc(o.col)}"`:''}></i>`).join('')}</span></button>`}).join('');
     const bars=multi.filter(b=>b.lane<4).map(b=>{const o=b.o,id=(o.e||o.it?.e)?.id;return `<button class="cbar ${o.c} ${o.g?'g-'+o.g:''} ${b.cl?'cl':''} ${b.cr?'cr':''}" style="grid-column:${b.ci+1}/span ${b.span};grid-row:${b.lane+1};${o.col?`--gc:${esc(o.col)}`:''}" ${id?`data-act="goe" data-id="${esc(id)}"`:`data-act="cday" data-d="${b.ci>=0?days[b.ci]:o.s}"`} title="${esc(o.t)}（${esc(fmtD(o.s))}〜${esc(fmtD(o.e2))}）">${b.cl?'… ':''}${esc(o.t)}<span class="crng">${esc(fmtD(o.s))}〜${esc(fmtD(o.e2))}</span></button>`}).join('');
     weeks+=`<div class="wk">${cells}<div class="wbars">${bars}</div></div>`}
   const sd=new Date(sel+'T00:00');const dEv=EV.filter(o=>o.s<=sel&&o.e2>=sel).sort((a,b)=>(a.rec?1:0)-(b.rec?1:0));
@@ -1406,7 +1432,7 @@ function calHTML(its,pf){
   return `<div class="calh"><button class="btn sm" data-act="cmon" data-k="-1" aria-label="前の月">‹</button><b class="cm">${y}年${m}月</b><button class="btn sm" data-act="cmon" data-k="1" aria-label="次の月">›</button><button class="btn sm" data-act="cmon" data-k="0">今日</button>${none?`<button class="btn sm ghost undj" data-act="undj">日付未定 ${none}件 ↓</button>`:''}<label class="row mut" style="gap:6px;margin-left:auto"><input type="checkbox" data-act="crec" ${st.calRec?'checked':''} style="width:20px;height:20px">実施した記録も表示</label></div>
   <div class="calwrap"><div class="calmain"><div class="cal"><div class="cw">${WD.map((w,i)=>`<span class="w${i}">${w}</span>`).join('')}</div>${weeks}</div>
   <div class="lg mut"><span><i class="lgb pl"></i>予定</span><span><i class="lgb tdc"></i>TODO</span><span><i class="lgb rec"></i>実施した記録</span><span><i class="lgb mcl"></i>マイルストーン</span><span><i class="lgb bar"></i>複数日</span></div></div>${undHTML}</div>
-  <div id="dayp" class="dayp"><h2 class="h2" style="margin-top:0">${sd.getMonth()+1}月${sd.getDate()}日（${WD[sd.getDay()]}）${sel===t0?' · 今日':''}</h2>
+  <div id="dayp" class="dayp"><h2 class="h2" style="margin-top:0">${sd.getMonth()+1}月${sd.getDate()}日（${WD[sd.getDay()]}）${sel===t0?' · 今日':''}${holName(sel)?` <span class="holb">${esc(holName(sel))}</span>`:''}</h2>
   ${quickAdd(pf,sel)}
   ${dEv.map(evRow).join('')}
   ${dEv.length?'':'<p class="mut">この日の予定・記録はありません。上の欄から追加できます。</p>'}</div>`;
